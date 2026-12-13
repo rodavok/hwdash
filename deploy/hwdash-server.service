@@ -1,0 +1,14 @@
+[Unit]
+Description=hwdash dashboard server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/hwdash/server/hwdash_server.py
+EnvironmentFile=-/etc/hwdash.env
+DynamicUser=yes
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

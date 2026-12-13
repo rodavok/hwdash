@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hwdash · Network hardware</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --surface-2: #f3f3f3;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --track: #cce3fd;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --offline: #9c9c9c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --track: #1a2d45;
+    --offline: #666666;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --track: #1a2d45;
+  --offline: #666666;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text-primary);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface-1);
+  position: sticky; top: 0; z-index: 5;
+}
+header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+.summary { color: var(--text-secondary); display: flex; gap: 14px; align-items: center; }
+.summary b { color: var(--text-primary); font-weight: 600; }
+.spacer { flex: 1; }
+.btn {
+  font: inherit; color: var(--text-primary); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+.btn[aria-pressed="true"] { background: var(--series-1); color: #fff; border-color: transparent; }
+.btn-group { display: inline-flex; gap: 4px; }
+main { padding: 20px 24px 40px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+.card {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.card.offline .body { opacity: .45; filter: grayscale(1); }
+.card-head { display: flex; gap: 10px; align-items: flex-start; }
+.card-head .titles { min-width: 0; flex: 1; }
+.card-head h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.sub { color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-primary);
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.on { background: var(--good); }
+.dot.off { background: var(--offline); }
+.body { display: flex; flex-direction: column; gap: 14px; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kpi { background: var(--surface-2); border-radius: 8px; padding: 8px 10px 6px; min-width: 0; }
+.kpi .label { font-size: 12px; color: var(--text-secondary); }
+.kpi .value { font-size: 20px; font-weight: 600; white-space: nowrap; }
+.kpi .value small { font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-left: 2px; }
+.kpi .note { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi svg { display: block; width: 100%; height: 28px; margin-top: 4px; overflow: visible; }
+.kpi svg .hit { fill: transparent; cursor: crosshair; }
+
+.cores { display: flex; gap: 2px; align-items: flex-end; height: 22px; }
+.cores span { flex: 1; background: var(--track); border-radius: 2px; position: relative; height: 100%; }
+.cores span i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--series-1); border-radius: 2px; }
+
+section h3 {
+  margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  text-transform: none; display: flex; justify-content: space-between; gap: 8px;
+}
+section h3 span { font-weight: 400; }
+.meters { display: grid; grid-template-columns: minmax(70px, max-content) 1fr max-content; gap: 5px 10px; align-items: center; }
+.meters .name .dot { vertical-align: 1px; }
+.meters .name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+.meters .fig { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meters .fig .st { margin-right: 4px; }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--series-1); }
+.bar.warning i { background: var(--warning); }
+.bar.serious i { background: var(--serious); }
+.bar.critical i { background: var(--critical); }
+.bar.none { background: none; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 12px; font-size: 12px; }
+.stats div span { color: var(--text-secondary); display: block; font-size: 11px; }
+.empty { color: var(--text-secondary); font-size: 12px; font-style: italic; }
+details summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+
+table { border-collapse: collapse; width: 100%; background: var(--surface-1); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+th, td { padding: 8px 12px; text-align: right; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-2); }
+th:first-child, td:first-child { text-align: left; }
+.table-wrap { overflow-x: auto; }
+
+#tip {
+  position: fixed; pointer-events: none; z-index: 20; display: none;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); border-radius: 8px; padding: 6px 10px; font-size: 12px;
+}
+#tip b { font-size: 14px; }
+.banner { padding: 40px; text-align: center; color: var(--text-secondary); }
+.banner code { background: var(--surface-2); padding: 2px 6px; border-radius: 4px; }
+@media (max-width: 520px) {
+  .grid { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .cols2 { grid-template-columns: 1fr; }
+  main, header { padding-left: 12px; padding-right: 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>hwdash</h1>
+  <div class="summary" id="summary">Connecting…</div>
+  <div class="spacer"></div>
+  <div class="btn-group" role="group" aria-label="View">
+    <button class="btn" id="v-cards" aria-pressed="true">Cards</button>
+    <button class="btn" id="v-table" aria-pressed="false">Table</button>
+  </div>
+  <button class="btn" id="theme" title="Toggle light/dark">Theme</button>
+</header>
+<main id="main"></main>
+<div id="tip" role="status"></div>
+
+<script>
+"use strict";
+const POLL_MS = 2000;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let view = localStorage.getItem("hwdash.view") || "cards";
+let lastData = null, lastServerTime = 0, lastOk = 0, mouse = null;
+
+// ---------- formatting
+const fmtBytes = (b, d = 1) => {
+  if (b == null) return "–";
+  const u = ["B","KB","MB","GB","TB","PB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return `${b.toFixed(i < 2 ? 0 : d)} ${u[i]}`;
+};
+const fmtGB = b => b == null ? "–" : (b / 1024 ** 3).toFixed(b < 10 * 1024 ** 3 ? 1 : 0);
+const fmtRate = b => b == null ? "–" : fmtBytes(b, 1) + "/s";
+const fmtNum = (v, d = 0) => v == null || isNaN(v) ? "–" : Number(v).toFixed(d);
+const fmtGHz = mhz => mhz ? (mhz / 1000).toFixed(2) : "–";
+const fmtDur = s => {
+  if (s == null) return "–";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : `${Math.floor(s)}s`;
+};
+const ago = s => s < 5 ? "just now" : `${fmtDur(s)} ago`;
+
+// ---------- severity (status colors always paired with a text label)
+function sevPct(p, warn = 75, serious = 90, crit = 97) {
+  if (p == null) return "";
+  return p >= crit ? "critical" : p >= serious ? "serious" : p >= warn ? "warning" : "";
+}
+function sevTemp(t, high, crit) {
+  if (t == null) return "";
+  const c = crit || 100, h = high || Math.min(c - 10, 85);
+  return t >= c - 3 ? "critical" : t >= h ? "serious" : t >= h - 10 ? "warning" : "";
+}
+const SEV_LABEL = { warning: "▲ high", serious: "▲ hot", critical: "■ critical" };
+const sevTag = s => s ? `<span class="st">${SEV_LABEL[s]}</span>` : "";
+
+function meter(name, pct, fig, sev = "", title = "", tag = null) {
+  const w = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+  const bar = pct == null ? `<div class="bar none"></div>`
+    : `<div class="bar ${sev}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${w.toFixed(0)}" aria-label="${esc(name)}"><i style="width:${w}%"></i></div>`;
+  return `<div class="name" title="${esc(title || name)}">${esc(name)}</div>${bar}<div class="fig">${tag != null ? tag : sevTag(sev)}${fig}</div>`;
+}
+
+// ---------- sparkline (single series: no legend; hover crosshair + tooltip)
+const SPARK = { cpu: 1, mem: 2, temp: 3, freq: 4 };
+function sparkline(host, key, hist, maxFixed) {
+  const idx = SPARK[key];
+  const pts = hist.map(p => [p[0], p[idx]]).filter(p => p[1] != null);
+  if (pts.length < 2) return `<svg viewBox="0 0 100 28" preserveAspectRatio="none"></svg>`;
+  const W = 100, H = 28, t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1;
+  let lo = 0, hi = maxFixed;
+  if (hi == null) { hi = Math.max(...pts.map(p => p[1])); lo = Math.min(...pts.map(p => p[1])); const pad = (hi - lo) * .15 || 1; hi += pad; lo = Math.max(0, lo - pad); }
+  const x = t => (t - t0) / Math.max(t1 - t0, 1) * W, y = v => H - (v - lo) / (hi - lo || 1) * H;
+  const line = pts.map(p => `${x(p[0]).toFixed(2)},${y(p[1]).toFixed(2)}`).join(" ");
+  const last = pts[pts.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" data-host="${esc(host)}" data-key="${key}">
+    <polygon points="0,${H} ${line} ${W},${H}" fill="var(--series-1)" opacity=".10"/>
+    <polyline points="${line}" fill="none" stroke="var(--series-1)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+    <line class="xh" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--axis)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>
+    <rect class="hit" x="0" y="-6" width="${W}" height="${H + 12}"/>
+  </svg>`;
+}
+const SPARK_FMT = { cpu: v => `${fmtNum(v, 0)}% CPU`, mem: v => `${fmtNum(v, 0)}% memory`, temp: v => `${fmtNum(v, 1)} °C`, freq: v => `${fmtGHz(v)} GHz avg` };
+
+function onSparkMove(ev) {
+  const svg = ev.target.closest && ev.target.closest("svg[data-host]");
+  const tip = $("#tip");
+  document.querySelectorAll("svg .xh").forEach(l => { if (!svg || !svg.contains(l)) l.setAttribute("visibility", "hidden"); });
+  if (!svg || !lastData) { tip.style.display = "none"; return; }
+  const h = lastData.hosts.find(h => h.name === svg.dataset.host); if (!h) return;
+  const key = svg.dataset.key, idx = SPARK[key];
+  const pts = h.history.filter(p => p[idx] != null); if (pts.length < 2) return;
+  const r = svg.getBoundingClientRect(), frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0], tt = t0 + frac * (t1 - t0);
+  let best = pts[0]; for (const p of pts) if (Math.abs(p[0] - tt) < Math.abs(best[0] - tt)) best = p;
+  const xv = (best[0] - t0) / Math.max(t1 - t0, 1) * 100;
+  const xh = $(".xh", svg); xh.setAttribute("x1", xv); xh.setAttribute("x2", xv); xh.setAttribute("visibility", "visible");
+  tip.innerHTML = `<b>${SPARK_FMT[key](best[idx])}</b><br>${esc(h.name)} · ${ago(lastServerTime - best[0])}`;
+  tip.style.display = "block";
+  const tw = tip.offsetWidth;
+  tip.style.left = Math.min(window.innerWidth - tw - 8, ev.clientX + 12) + "px";
+  tip.style.top = (ev.clientY - tip.offsetHeight - 10) + "px";
+}
+document.addEventListener("mousemove", ev => { mouse = ev; onSparkMove(ev); });
+
+// ---------- card
+function kpi(label, value, unit, note, spark) {
+  return `<div class="kpi"><div class="label">${label}</div><div class="value">${value}<small>${unit}</small></div><div class="note">${note}</div>${spark}</div>`;
+}
+
+function card(h) {
+  const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, io = s.io || {}, hist = h.history || [];
+  const status = h.online
+    ? `<span class="pill"><span class="dot on"></span>Online</span>`
+    : `<span class="pill"><span class="dot off"></span>Offline · ${ago(h.age_s)}</span>`;
+  const forget = h.online ? "" : `<button class="btn" data-forget="${esc(h.name)}" style="padding:2px 8px;font-size:12px">Remove</button>`;
+  const head = `<div class="card-head"><div class="titles"><h2>${esc(h.name)}</h2>
+    <div class="sub">${esc(s.os)} · ${esc(s.cpu_model)}</div>
+    <div class="sub">Up ${fmtDur(s.uptime_s)}${s.battery ? ` · Battery ${fmtNum(s.battery.pct)}%${s.battery.plugged ? " (plugged in)" : ""}` : ""}</div></div>
+    ${status}${forget}</div>`;
+
+  const cpuTempSev = sevTemp(s.cpu_temp_c);
+  const kpis = `<div class="kpis">
+    ${kpi("CPU", fmtNum(c.usage_pct), "%", `${c.cores_physical ?? "?"}C / ${c.cores_logical ?? "?"}T`, sparkline(h.name, "cpu", hist, 100))}
+    ${kpi("Clock", fmtGHz(c.freq_mhz_avg), "GHz", c.freq_mhz_max_core ? `max core ${fmtGHz(c.freq_mhz_max_core)}` : "&nbsp;", sparkline(h.name, "freq", hist))}
+    ${kpi("Memory", fmtNum(m.pct), "%", `${fmtGB(m.used)} / ${fmtGB(m.total)} GB`, sparkline(h.name, "mem", hist, 100))}
+    ${kpi("CPU temp", fmtNum(s.cpu_temp_c, 0), s.cpu_temp_c != null ? "°C" : "", cpuTempSev ? SEV_LABEL[cpuTempSev] : "&nbsp;", sparkline(h.name, "temp", hist))}
+  </div>`;
+
+  const cores = (c.per_core_pct || []).length
+    ? `<section><h3>Per-thread load <span>${c.load_avg ? "load " + esc(c.load_avg.join(" · ")) : ""}</span></h3>
+       <div class="cores" role="img" aria-label="Per-thread CPU usage: ${c.per_core_pct.map(v => Math.round(v) + "%").join(", ")}">
+       ${c.per_core_pct.map((v, i) => `<span title="Thread ${i}: ${Math.round(v)}%"><i style="height:${Math.max(2, Math.min(100, +v || 0))}%"></i></span>`).join("")}</div></section>` : "";
+
+  const disks = (s.disks || []).map(d => {
+    const bad = d.health && d.health !== "ONLINE";
+    return meter(d.mount, d.pct, `${fmtBytes(d.free)} free / ${fmtBytes(d.total)}`,
+      bad ? "critical" : sevPct(d.pct, 80, 90, 95), `${d.mount} (${d.device}, ${d.fstype}${d.health ? ", " + d.health : ""})`,
+      bad ? `<span class="st">■ pool ${esc(d.health).toLowerCase()}</span>` : null);
+  }).join("");
+  const memRows = meter("RAM", m.pct, `${fmtBytes(m.available)} free`, sevPct(m.pct, 80, 90, 95))
+    + (m.swap_total ? meter("Swap", m.swap_pct, `${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`, sevPct(m.swap_pct, 50, 80, 95)) : "");
+  const storage = `<section><h3>Memory &amp; storage</h3><div class="meters">${memRows}${disks || ""}</div>${disks ? "" : `<div class="empty">No disks reported</div>`}</section>`;
+
+  const temps = s.temps || [];
+  const tempRows = temps.map(t => {
+    const sev = sevTemp(t.c, t.high, t.crit);
+    return meter(`${t.chip} ${t.label}`, t.c / (t.crit || 100) * 100, `${fmtNum(t.c, 1)} °C`, sev,
+      `${t.chip} ${t.label}${t.high ? ` · high ${t.high} °C` : ""}${t.crit ? ` · crit ${t.crit} °C` : ""}`);
+  });
+  const showTemps = tempRows.slice(0, 6).join(""), moreTemps = tempRows.slice(6).join("");
+  const tempSec = `<section><h3>Temperatures <span>${temps.length ? temps.length + " sensors" : ""}</span></h3>
+    ${temps.length ? `<div class="meters">${showTemps}</div>${moreTemps ? `<details data-k="t-${esc(h.name)}"><summary>${tempRows.length - 6} more</summary><div class="meters">${moreTemps}</div></details>` : ""}`
+      : `<div class="empty">${esc(s.sensor_source || "No temperature sensors reported")}</div>`}</section>`;
+
+  const fans = s.fans || [];
+  const fanSec = `<section><h3>Fans</h3>${fans.length ? `<div class="meters">${fans.map(f =>
+      meter(`${f.label}`, f.pct, [f.pct != null ? f.pct + "%" : "", f.rpm != null ? f.rpm.toLocaleString() + " RPM" : ""].filter(Boolean).join(" · "), "", `${f.chip} ${f.label}`)
+    ).join("")}</div>` : `<div class="empty">No fan sensors</div>`}</section>`;
+
+  const gpus = (s.gpus || []).map(g => {
+    const memPct = g.mem_total ? g.mem_used / g.mem_total * 100 : null;
+    return `<section><h3>${esc(g.name)}${g.integrated ? " (integrated)" : ""}<span>${[g.clock_mhz ? fmtNum(g.clock_mhz) + " MHz" : "", g.power_w != null ? fmtNum(g.power_w, 1) + " W" : ""].filter(Boolean).join(" · ")}</span></h3>
+      <div class="meters">
+        ${meter("Load", g.util_pct, `${fmtNum(g.util_pct)}%`)}
+        ${g.temp_c != null ? meter("Temp", g.temp_c, `${fmtNum(g.temp_c, 0)} °C`, sevTemp(g.temp_c)) : ""}
+        ${memPct != null ? meter(g.integrated ? "Shared mem" : "VRAM", memPct, `${fmtBytes(g.mem_used)} / ${fmtBytes(g.mem_total)}`) : ""}
+        ${g.fan_pct != null ? meter("Fan", g.fan_pct, `${fmtNum(g.fan_pct)}%`) : ""}
+      </div></section>`;
+  }).join("");
+
+  const pve = s.proxmox;
+  let pveSec = "";
+  if (pve && pve.error) {
+    pveSec = `<section><h3>Proxmox</h3><div class="empty">Can't read guests: ${esc(pve.error)}</div></section>`;
+  } else if (pve) {
+    const g = pve.guests || [], running = g.filter(x => x.status === "running");
+    const row = x => {
+      const on = x.status === "running", memPct = x.maxmem ? x.mem / x.maxmem * 100 : null;
+      return `<div class="name" title="${esc(x.type)} ${esc(x.vmid)} · ${esc(x.name)} · ${esc(x.status)}${on ? " · up " + fmtDur(x.uptime_s) : ""}">
+          <span class="dot ${on ? "on" : "off"}"></span> ${esc(x.vmid)} ${esc(x.name)} <span class="sub">${esc(x.type)}</span></div>`
+        + (on ? `<div class="bar" role="meter" aria-label="${esc(x.name)} memory" aria-valuenow="${fmtNum(memPct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(100, memPct || 0)}%"></i></div>`
+              : `<div class="bar none"></div>`)
+        + `<div class="fig">${on ? `${fmtNum(x.cpu_pct, x.cpu_pct < 10 ? 1 : 0)}% CPU · ${fmtBytes(x.mem)} / ${fmtBytes(x.maxmem)}` : `<span class="sub">${esc(x.status)}</span>`}</div>`;
+    };
+    const stopped = g.filter(x => x.status !== "running");
+    pveSec = `<section><h3>Proxmox guests <span>${running.length} of ${g.length} running · bar = memory</span></h3>
+      ${g.length ? `<div class="meters">${running.map(row).join("")}</div>
+        ${stopped.length ? `<details data-k="g-${esc(h.name)}"><summary>${stopped.length} stopped</summary><div class="meters">${stopped.map(row).join("")}</div></details>` : ""}`
+        : `<div class="empty">No VMs or containers</div>`}</section>`;
+    if ((pve.storage || []).length) {
+      pveSec += `<section><h3>Proxmox storage</h3><div class="meters">${pve.storage.map(st =>
+        meter(st.name, st.pct, `${fmtBytes(st.free)} free / ${fmtBytes(st.total)}`, sevPct(st.pct, 80, 90, 95), `${st.name} (${st.kind}${st.shared ? ", shared" : ""})`)).join("")}</div></section>`;
+    }
+  }
+
+  const ioSec = `<section><h3>Throughput</h3><div class="stats">
+    <div><span>Disk read</span>${fmtRate(io.disk_read_bps)}</div><div><span>Disk write</span>${fmtRate(io.disk_write_bps)}</div>
+    <div><span>Net down</span>${fmtRate(io.net_rx_bps)}</div><div><span>Net up</span>${fmtRate(io.net_tx_bps)}</div></div></section>`;
+
+  return `<article class="card ${h.online ? "" : "offline"}" data-name="${esc(h.name)}">${head}
+    <div class="body">${kpis}${cores}${storage}${pveSec}${tempSec}${fanSec}${gpus}${ioSec}</div></article>`;
+}
+
+// ---------- table view (all hosts side by side)
+function table(hosts) {
+  const rows = hosts.map(h => {
+    const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {};
+    const free = (s.disks || []).reduce((a, d) => a + d.free, 0), tot = (s.disks || []).reduce((a, d) => a + d.total, 0);
+    const fan = (s.fans || []).map(f => f.pct != null ? f.pct + "%" : f.rpm != null ? f.rpm + " RPM" : "").filter(Boolean).join(", ");
+    const g = (s.gpus || [])[0];
+    return `<tr><td><span class="dot ${h.online ? "on" : "off"}"></span> ${esc(h.name)}${h.online ? "" : ` <span class="sub">(offline ${ago(h.age_s)})</span>`}</td>
+      <td>${fmtNum(c.usage_pct)}%</td><td>${fmtGHz(c.freq_mhz_avg)} GHz</td><td>${fmtNum(m.pct)}% <span class="sub">${fmtBytes(m.used)}/${fmtBytes(m.total)}</span></td>
+      <td>${s.cpu_temp_c != null ? fmtNum(s.cpu_temp_c, 0) + " °C" : "–"}</td>
+      <td>${g ? `${fmtNum(g.util_pct)}% · ${g.temp_c != null ? fmtNum(g.temp_c, 0) + " °C" : "–"}` : "–"}</td>
+      <td>${esc(fan) || "–"}</td><td>${fmtBytes(free)} <span class="sub">of ${fmtBytes(tot)}</span></td>
+      <td>${fmtRate((s.io || {}).net_rx_bps)} ↓ ${fmtRate((s.io || {}).net_tx_bps)} ↑</td>
+      <td>${s.proxmox && s.proxmox.guests ? `${s.proxmox.guests.filter(x => x.status === "running").length} / ${s.proxmox.guests.length} running` : "–"}</td><td>${fmtDur(s.uptime_s)}</td></tr>`;
+  }).join("");
+  return `<div class="table-wrap"><table><thead><tr><th>Computer</th><th>CPU</th><th>Clock</th><th>Memory</th><th>CPU temp</th><th>GPU</th><th>Fans</th><th>Storage free</th><th>Network</th><th>Guests</th><th>Uptime</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// ---------- render loop
+function render() {
+  const main = $("#main");
+  if (!lastData) return;
+  const hosts = lastData.hosts, on = hosts.filter(h => h.online).length;
+  const stale = Date.now() - lastOk > POLL_MS * 3;
+  $("#summary").innerHTML = `<span><span class="dot on"></span> <b>${on}</b> online</span>` +
+    (hosts.length - on ? `<span><span class="dot off"></span> <b>${hosts.length - on}</b> offline</span>` : "") +
+    (() => { const g = hosts.filter(h => h.online).flatMap(h => (h.snap.proxmox || {}).guests || []).filter(x => x.status === "running").length;
+             return g ? `<span><b>${g}</b> guests running</span>` : ""; })() +
+    (stale ? `<span>▲ Lost connection to server, retrying…</span>` : "");
+  if (!hosts.length) {
+    main.innerHTML = `<div class="banner">No computers reporting yet.<br><br>On each machine run<br><br><code>python3 hwagent.py --server ${esc(location.origin)}</code></div>`;
+    return;
+  }
+  // keep <details> open state across re-renders
+  const open = new Set([...document.querySelectorAll("details[open]")].map(d => d.dataset.k));
+  main.innerHTML = view === "table" ? table(hosts) : `<div class="grid">${hosts.map(card).join("")}</div>`;
+  document.querySelectorAll("details[data-k]").forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
+  if (mouse) onSparkMove({ target: document.elementFromPoint(mouse.clientX, mouse.clientY) || document.body, clientX: mouse.clientX, clientY: mouse.clientY });
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/hosts", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    lastData = await r.json(); lastServerTime = lastData.server_time; lastOk = Date.now();
+  } catch (e) {
+    if (!lastData) $("#summary").textContent = "Cannot reach server, retrying…";
+  }
+  render();
+  setTimeout(poll, POLL_MS);
+}
+
+document.addEventListener("click", async ev => {
+  const f = ev.target.closest("[data-forget]");
+  if (f) {
+    await fetch("/api/forget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: f.dataset.forget }) });
+    lastData.hosts = lastData.hosts.filter(h => h.name !== f.dataset.forget); render();
+  }
+});
+function setView(v) {
+  view = v; localStorage.setItem("hwdash.view", v);
+  $("#v-cards").setAttribute("aria-pressed", v === "cards"); $("#v-table").setAttribute("aria-pressed", v === "table"); render();
+}
+$("#v-cards").onclick = () => setView("cards");
+$("#v-table").onclick = () => setView("table");
+const savedTheme = localStorage.getItem("hwdash.theme");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+$("#theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const t = dark ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("hwdash.theme", t);
+};
+setView(view);
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[Unit]
+Description=hwdash hardware stats agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/hwdash/agent/hwagent.py
+# HWDASH_SERVER=http://<server-ip>:8787 and HWDASH_TOKEN=... live here
+EnvironmentFile=/etc/hwdash.env
+DynamicUser=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
