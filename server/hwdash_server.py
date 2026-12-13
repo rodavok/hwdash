@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hwdash server: receives agent reports and serves the live dashboard.
+"""hwdash server: receives reporter reports and serves the live dashboard.
 
 Standard library only. Run on the machine that hosts the dashboard:
 
@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 INDEX = HERE / "static" / "index.html"
 
 HISTORY_POINTS = 180          # ~6 min at a 2s interval
-OFFLINE_AFTER_S = 10          # also scaled by the agent's own interval
+OFFLINE_AFTER_S = 10          # also scaled by the reporter's own interval
 FORGET_AFTER_S = 24 * 3600    # drop hosts silent for a day
 MAX_BODY = 512 * 1024
 
@@ -132,7 +132,7 @@ def main():
     ap.add_argument("--host", default=os.environ.get("HWDASH_BIND", "0.0.0.0"))
     ap.add_argument("--port", type=int, default=int(os.environ.get("HWDASH_PORT", 8787)))
     ap.add_argument("--token", default=os.environ.get("HWDASH_TOKEN"),
-                    help="if set, agents must send this in X-HWDash-Token (env HWDASH_TOKEN)")
+                    help="if set, reporters must send this in X-HWDash-Token (env HWDASH_TOKEN)")
     args = ap.parse_args()
     Handler.token = args.token or None
     srv = ThreadingHTTPServer((args.host, args.port), Handler)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""hwdash agent: collects hardware stats and pushes them to the hwdash server.
+"""hwdash reporter: collects hardware stats and pushes them to the hwdash server.
 
 Run on every computer you want on the dashboard:
 
-    python3 hwagent.py --server http://SERVER_IP:8787 [--token SECRET] [--interval 2]
+    python3 hwreport.py --server http://SERVER_IP:8787 [--token SECRET] [--interval 2]
 
 Needs only `psutil`. Optional extras it picks up automatically:
   * Linux: temps/fans/fan PWM % from /sys/class/hwmon, AMD GPU stats from sysfs
@@ -33,7 +33,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("psutil is required: `apt install python3-psutil` or `pip install psutil`")
 
-AGENT_VERSION = "1.0"
+REPORTER_VERSION = "1.0"
 IS_LINUX = sys.platform.startswith("linux")
 IS_WINDOWS = sys.platform == "win32"
 
@@ -45,12 +45,12 @@ SKIP_FSTYPES = {
 
 
 def safe(fn, default=None):
-    """Run one collector; a broken sensor must never kill the agent."""
+    """Run one collector; a broken sensor must never kill the reporter."""
     try:
         return fn()
     except Exception as exc:  # noqa: BLE001
         if os.environ.get("HWDASH_DEBUG"):
-            print(f"[hwagent] {getattr(fn, '__name__', fn)} failed: {exc!r}", file=sys.stderr)
+            print(f"[hwreport] {getattr(fn, '__name__', fn)} failed: {exc!r}", file=sys.stderr)
         return default
 
 
@@ -573,7 +573,7 @@ def snapshot(static: dict, rates: Rates, interval: float, pve=None) -> dict:
         cpu_temp = lhm["cpu_temp"] if lhm["cpu_temp"] is not None else cpu_temp
     return {
         **static,
-        "agent_version": AGENT_VERSION,
+        "reporter_version": REPORTER_VERSION,
         "interval": interval,
         "uptime_s": int(time.time() - psutil.boot_time()),
         "cpu": cpu,
@@ -600,7 +600,7 @@ def post(url: str, token: str | None, data: dict):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="hwdash agent")
+    ap = argparse.ArgumentParser(description="hwdash reporter")
     ap.add_argument("--server", default=os.environ.get("HWDASH_SERVER"),
                     help="server base URL, e.g. http://192.168.1.50:8787 (env HWDASH_SERVER)")
     ap.add_argument("--token", default=os.environ.get("HWDASH_TOKEN"), help="shared secret (env HWDASH_TOKEN)")
@@ -619,7 +619,7 @@ def main():
     pve = None
     if args.proxmox:
         if not shutil.which("pvesh"):
-            print("[hwagent] --proxmox given but pvesh not found; ignoring", file=sys.stderr)
+            print("[hwreport] --proxmox given but pvesh not found; ignoring", file=sys.stderr)
         else:
             pve = Proxmox()
     psutil.cpu_percent(percpu=True)  # prime: first call always returns 0
@@ -637,24 +637,24 @@ def main():
         ap.error("--server (or HWDASH_SERVER) is required unless --once is used")
 
     url = args.server.rstrip("/") + "/api/report"
-    print(f"[hwagent] reporting as '{args.name}' to {url} every {args.interval}s", flush=True)
+    print(f"[hwreport] reporting as '{args.name}' to {url} every {args.interval}s", flush=True)
     failing = False
     while True:
         t0 = time.monotonic()
         try:
             post(url, args.token, snapshot(static, rates, args.interval, pve))
             if failing:
-                print("[hwagent] server reachable again", flush=True)
+                print("[hwreport] server reachable again", flush=True)
             failing = False
         except urllib.error.HTTPError as e:
             if not failing and e.code == 401:
-                print("[hwagent] server rejected token (401), check --token", file=sys.stderr, flush=True)
+                print("[hwreport] server rejected token (401), check --token", file=sys.stderr, flush=True)
             elif not failing:
-                print(f"[hwagent] server error {e.code}", file=sys.stderr, flush=True)
+                print(f"[hwreport] server error {e.code}", file=sys.stderr, flush=True)
             failing = True
         except Exception as e:  # noqa: BLE001
             if not failing:
-                print(f"[hwagent] cannot reach server: {e} (will keep retrying)", file=sys.stderr, flush=True)
+                print(f"[hwreport] cannot reach server: {e} (will keep retrying)", file=sys.stderr, flush=True)
             failing = True
         time.sleep(max(0.2, args.interval - (time.monotonic() - t0)))
 

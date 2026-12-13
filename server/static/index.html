@@ -360,7 +360,7 @@ function render() {
              return g ? `<span><b>${g}</b> guests running</span>` : ""; })() +
     (stale ? `<span>▲ Lost connection to server, retrying…</span>` : "");
   if (!hosts.length) {
-    main.innerHTML = `<div class="banner">No computers reporting yet.<br><br>On each machine run<br><br><code>python3 hwagent.py --server ${esc(location.origin)}</code></div>`;
+    main.innerHTML = `<div class="banner">No computers reporting yet.<br><br>On each machine run<br><br><code>python3 hwreport.py --server ${esc(location.origin)}</code></div>`;
     return;
   }
   // keep <details> open state across re-renders

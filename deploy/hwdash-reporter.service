@@ -1,0 +1,26 @@
+[Unit]
+Description=hwdash reporter (reports this machine's hardware stats)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hwdash
+Group=hwdash
+WorkingDirectory=/opt/hwdash
+
+# HWDASH_SERVER (required), HWDASH_TOKEN and HWDASH_PROXMOX live here
+# (chmod 600, owned by hwdash). See hwdash.env.example.
+EnvironmentFile=/etc/hwdash/hwdash.env
+
+ExecStart=/usr/bin/python3 /opt/hwdash/reporter/hwreport.py
+Restart=always
+RestartSec=5
+
+# Light hardening. The reporter only reads /proc and /sys and makes outbound HTTP.
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
