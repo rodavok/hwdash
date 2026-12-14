@@ -88,40 +88,20 @@ Open **http://hwdash.local**, or `http://<CONTAINER_IP>`. mDNS comes from `avahi
 
 ## Install the reporter
 
-The reporter goes on the **Proxmox host itself** and on **every other Linux machine**. It never goes in the hwdash container or any other VM or container: a guest only sees virtual hardware, with no real temperatures, fans or clocks. The host's card lists your guests anyway.
+**Step-by-step guide: [docs/reporter-setup.md](docs/reporter-setup.md)**
 
-The steps are the same everywhere: clone, install, set the server address, start.
+The reporter goes on the **Proxmox host itself** (with `--proxmox`, which runs it as root so it can list your VMs, containers and storage) and on **every other Linux machine**. Never put it inside a container or VM: a guest only sees virtual hardware.
 
-```bash
-apt-get update && apt-get install -y git        # on a desktop: sudo apt install git
-git clone https://github.com/<you>/hwdash /opt/hwdash
-/opt/hwdash/deploy/install.sh reporter             # Proxmox host: add --proxmox
-```
-
-On a normal desktop, run the last two lines with `sudo`.
-
-Then edit `/etc/hwdash/hwdash.env`. Uncomment and set:
-
-```
-HWDASH_SERVER=http://<CONTAINER_IP>
-HWDASH_TOKEN=<same secret as the server, if you set one>
-```
-
-Use the container's IP rather than `hwdash.local` unless `getent hosts hwdash.local` prints an address on that machine. Desktop Linux usually resolves `.local` names, but a stock Proxmox host doesn't.
-
-Check what the machine will report, then start it:
+In short, on each machine:
 
 ```bash
-runuser -u hwdash -- python3 /opt/hwdash/reporter/hwreport.py --once
-systemctl enable --now hwdash-reporter
-systemctl status hwdash-reporter --no-pager
+sudo git clone https://github.com/<you>/hwdash /opt/hwdash
+sudo /opt/hwdash/deploy/install.sh reporter            # Proxmox host: add --proxmox, drop sudo
+sudo sed -i 's|^#\?HWDASH_SERVER=.*|HWDASH_SERVER=http://hwdash.local|' /etc/hwdash/hwdash.env
+sudo systemctl enable --now hwdash-reporter
 ```
 
-On the Proxmox host, check with `python3 /opt/hwdash/reporter/hwreport.py --once --proxmox` instead, since Proxmox mode needs root.
-
-### Proxmox mode runs as root
-
-`pvesh` only works as root, so `install.sh reporter --proxmox` adds a systemd drop-in (`hwdash-reporter.service.d/proxmox.conf`) that runs the reporter as root. Without `--proxmox`, the reporter runs as the unprivileged `hwdash` user. You still get all the hardware stats, but not the guest list or Proxmox storage. Re-running `install.sh reporter` without the flag switches it back.
+Use the container's IP instead of `hwdash.local` on machines that can't resolve `.local` names, including a stock Proxmox host. The guide covers checking the output first, the shared secret, private-repo tokens, updating, troubleshooting and removal.
 
 ## Logging in and running commands
 
