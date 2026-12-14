@@ -3,3 +3,5 @@ __pycache__/
 # Local Claude Code settings stay on this machine
 .claude/
 .mcp.json
+# Machine-specific agent notes (personal paths) stay out of git
+AGENTS.local.md
