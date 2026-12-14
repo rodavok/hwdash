@@ -71,9 +71,10 @@ body::after {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
 }
-/* Burn-in guard: every static element drifts by 1 px, one step every two minutes. */
+/* Burn-in guard: every static element drifts by 1 px, one step every two minutes. Leftward,
+   because a shift past the left edge doesn't widen the page (no horizontal scrollbar). */
 .top, .units, .ticker-win, .alarm, .empty { animation: orbit 480s step-end infinite; }
-@keyframes orbit { 0% { translate: 0 0; } 25% { translate: 1px 0; } 50% { translate: 1px 1px; } 75% { translate: 0 1px; } }
+@keyframes orbit { 0% { translate: 0 0; } 25% { translate: -1px 0; } 50% { translate: -1px 1px; } 75% { translate: 0 1px; } }
 
 /* ---------- top bar */
 .top {
@@ -761,22 +762,29 @@ function setPowerRow(n, { name, sub, watts, frozen, title }) {
 function makeQueue() {
   return frag(`<div class="queue"><div class="slots"></div><div class="qmarks"><i class="m5"></i><i class="m15"></i></div><div class="qtext"></div></div>`);
 }
+const QUEUE_SEATS_MAX = 48, QUEUE_WAIT_MAX = 16;   // at most 64 slots, so even a phone fits them
 function setQueue(n, la, threads) {
-  const [l1, l5, l15] = la, top = Math.max(threads, Math.ceil(Math.max(l1, l5, l15)));
-  const slots = Array.from({ length: top }, (_, i) => i);
-  syncList(n.querySelector(".slots"), slots, i => i, () => frag(`<span class="slot"><i></i></span>`), (s, i) => {
-    s.classList.toggle("wait", i >= threads);
-    s.firstChild.style.width = `${clamp(l1 - i, 0, 1) * 100}%`;
-    s.title = i < threads ? `Hardware thread ${i}` : "No free thread: a task here waits";
+  const [l1, l5, l15] = la, peak = Math.max(l1, l5, l15);
+  const k = Math.ceil(threads / QUEUE_SEATS_MAX), seats = Math.ceil(threads / k);   // k seats per slot on big machines
+  const waits = Math.min(QUEUE_WAIT_MAX, Math.max(0, Math.ceil((peak - threads) / k))), top = seats + waits;
+  const capTasks = threads + waits * k;
+  syncList(n.querySelector(".slots"), Array.from({ length: top }, (_, i) => i), i => i, () => frag(`<span class="slot"><i></i></span>`), (s, i) => {
+    const seat = i < seats, lo = seat ? i * k : threads + (i - seats) * k, size = seat ? Math.min(k, threads - lo) : k;
+    s.classList.toggle("wait", !seat);
+    s.firstChild.style.width = `${clamp((l1 - lo) / size, 0, 1) * 100}%`;
+    s.title = seat ? (k > 1 ? `Seats ${lo + 1}–${lo + size}: one per hardware thread` : `Seat ${lo + 1}: one hardware thread's worth of work`)
+      : "No free seat: tasks here wait for a thread";
   });
-  const m5 = n.querySelector(".m5"), m15 = n.querySelector(".m15"), p5 = l5 / top * 100, p15 = l15 / top * 100;
+  const pos = v => clamp((v <= threads ? v / threads * seats : seats + (v - threads) / k) / top, 0, 1) * 100;
+  const m5 = n.querySelector(".m5"), m15 = n.querySelector(".m15"), p5 = pos(l5), p15 = pos(l15);
   m5.style.left = `${p5}%`; m5.title = `5-minute average: ${l5}`;
   m15.style.left = `${p15}%`; m15.title = `15-minute average: ${l15}`;
   m15.classList.toggle("l", p15 <= p5 && p15 > 4); m5.classList.toggle("l", p5 < p15 && p5 > 4);
   const over = l1 - threads, sev = over > threads * 0.5 ? "serious" : over > 0 ? "warning" : "";
   const q = n.querySelector(".qtext"); q.dataset.sev = sev;
   setText(q, `${fmtNum(l1, 2)} TASKS WANT A CPU (1-MIN AVG) · ${threads} CAN RUN AT ONCE` +
-    (over > 0 ? ` · ▲ ${fmtNum(over, 1)} WAITING` : ` · ${fmtNum(threads - l1, 1)} SEATS FREE`));
+    (over > 0 ? ` · ▲ ${fmtNum(over, 1)} WAITING` : ` · ${fmtNum(threads - l1, 1)} SEATS FREE`) +
+    (k > 1 ? ` · 1 SLOT = ${k} SEATS` : "") + (peak > capTasks ? ` · QUEUE LONGER THAN SHOWN` : ""));
   n.title = "Linux load average: tasks running or waiting to run, plus tasks blocked on disk I/O. Ticks mark the 5- and 15-minute averages.";
 }
 
