@@ -275,7 +275,7 @@ body.frozen .ticker-track { color: var(--critical); }
 .rotor .ring { fill: none; stroke: var(--frame-dim); stroke-width: 1; stroke-dasharray: 2 2; }
 .rotor .blades path { fill: var(--data); opacity: .85; }
 .rotor .hub { fill: var(--void); stroke: var(--data); stroke-width: 1.5; }
-.rotor[data-state="stopped"] .blades path { fill: var(--text-dim); opacity: .6; }
+.rotor[data-state="stopped"] .blades path, .rotor[data-state="duty"] .blades path { fill: var(--text-dim); opacity: .6; }
 .rotor[data-state="nosig"] .blades path { fill: var(--lost); opacity: .5; }
 .rinfo { min-width: 0; }
 .rname { font-size: 11px; letter-spacing: .1em; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -579,15 +579,15 @@ function makeRotor() {
   return n;
 }
 function setRotor(n, f, frozen) {
-  // deg/s: RPM scaled down by ROTOR_SLOW. A fan that only reports duty % is drawn as if 100% were 3000 RPM.
-  const rpm = f.rpm != null ? f.rpm : f.pct != null ? f.pct * 30 : 0;
-  Object.assign(n._rot, { target: rpm * 6 / ROTOR_SLOW, frozen });
-  const nosig = f.rpm == null && f.pct == null;
-  n.dataset.state = nosig ? "nosig" : (f.rpm === 0 || (f.rpm == null && f.pct === 0)) ? "stopped" : "spin";
-  n.title = `${f.chip} ${f.label} · rotor drawn at 1/${ROTOR_SLOW} of measured speed`;
+  // Only a measured RPM spins the rotor (deg/s = RPM scaled down by ROTOR_SLOW). A duty % is a
+  // command, not a speed, so a fan that reports only that is drawn still, with the duty as text.
+  const hasRpm = f.rpm != null, dutyOnly = !hasRpm && f.pct != null, nosig = !hasRpm && f.pct == null;
+  Object.assign(n._rot, { target: hasRpm ? f.rpm * 6 / ROTOR_SLOW : 0, frozen });
+  n.dataset.state = nosig ? "nosig" : dutyOnly ? "duty" : f.rpm === 0 ? "stopped" : "spin";
+  n.title = `${f.chip} ${f.label} · ` + (hasRpm ? `rotor drawn at 1/${ROTOR_SLOW} of measured RPM` : dutyOnly ? "duty only, no RPM sensor: rotor not animated" : "no reading");
   setText(n.querySelector(".rname"), f.label);
-  setText(n.querySelector(".rval"), nosig ? "NO SIGNAL" : f.rpm != null ? (f.rpm === 0 ? "STOPPED" : `${f.rpm.toLocaleString()} RPM`) : `${f.pct}%`);
-  setText(n.querySelector(".rsub"), f.rpm != null && f.pct != null ? `${f.pct}% DUTY · ${f.chip}` : f.chip);
+  setText(n.querySelector(".rval"), nosig ? "NO SIGNAL" : hasRpm ? (f.rpm === 0 ? "STOPPED" : `${f.rpm.toLocaleString()} RPM`) : `${f.pct}% DUTY`);
+  setText(n.querySelector(".rsub"), hasRpm && f.pct != null ? `${f.pct}% DUTY · ${f.chip}` : dutyOnly ? `NO RPM SENSOR · ${f.chip}` : f.chip);
 }
 let rafT = 0;
 function spin(t) {
@@ -712,7 +712,7 @@ const UNIT_HTML = `
         <div class="batt"><span data-r="battbar"></span><span class="nub"></span><div><b data-r="battpct"></b><div class="bsrc" data-r="battsrc"></div></div></div></section>
     </div>
     <div>
-      <section class="mod"><h3>COOLING <span class="ja">冷却</span><span class="aux">ROTORS AT 1/30 MEASURED SPEED</span></h3><div class="rotors" data-r="fans"></div><div class="note" data-r="fansnone" hidden>NO FAN SENSORS REPORTED</div></section>
+      <section class="mod"><h3>COOLING <span class="ja">冷却</span><span class="aux">ROTORS SPIN AT 1/30 OF MEASURED RPM</span></h3><div class="rotors" data-r="fans"></div><div class="note" data-r="fansnone" hidden>NO FAN SENSORS REPORTED</div></section>
       <section class="mod"><h3>THERMAL <span class="ja">熱分布</span><span class="aux" data-r="tempsaux"></span></h3><div class="mlist" data-r="temps"></div>
         <details data-r="tempsmored" hidden><summary data-r="tempsmores"></summary><div class="mlist" data-r="tempsmore"></div></details>
         <div class="note" data-r="tempsnone" hidden></div></section>
