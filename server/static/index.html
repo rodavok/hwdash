@@ -290,7 +290,9 @@ function card(h) {
 
   const gpus = (s.gpus || []).map(g => {
     const memPct = g.mem_total ? g.mem_used / g.mem_total * 100 : null;
-    return `<section><h3>${esc(g.name)}${g.integrated ? " (integrated)" : ""}<span>${[g.clock_mhz ? fmtNum(g.clock_mhz) + " MHz" : "", g.power_w != null ? fmtNum(g.power_w, 1) + " W" : ""].filter(Boolean).join(" · ")}</span></h3>
+    // On an APU the amdgpu power sensor measures the whole package (CPU included), not the GPU alone
+    const pw = g.power_w == null ? "" : fmtNum(g.power_w, 1) + (g.integrated ? " W package (CPU + GPU)" : " W");
+    return `<section><h3>${esc(g.name)}${g.integrated ? " (integrated)" : ""}<span>${[g.clock_mhz ? fmtNum(g.clock_mhz) + " MHz" : "", pw].filter(Boolean).join(" · ")}</span></h3>
       <div class="meters">
         ${meter("Load", g.util_pct, `${fmtNum(g.util_pct)}%`)}
         ${g.temp_c != null ? meter("Temp", g.temp_c, `${fmtNum(g.temp_c, 0)} °C`, sevTemp(g.temp_c)) : ""}

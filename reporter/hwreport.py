@@ -33,7 +33,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("psutil is required: `apt install python3-psutil` or `pip install psutil`")
 
-REPORTER_VERSION = "1.0"
+REPORTER_VERSION = "1.1"
 IS_LINUX = sys.platform.startswith("linux")
 IS_WINDOWS = sys.platform == "win32"
 
@@ -116,6 +116,28 @@ def os_name() -> str:
     return f"{platform.system()} {platform.release()}"
 
 
+_THREAD_CORE: list | None = None
+
+
+def thread_core_map(n: int) -> list | None:
+    """Index of the physical core each logical CPU belongs to (Linux sysfs topology), so the UI
+    can group hyperthread siblings. Topology doesn't change while running; read it once."""
+    global _THREAD_CORE
+    if _THREAD_CORE is None:
+        keys = []
+        for i in range(n):
+            base = f"/sys/devices/system/cpu/cpu{i}/topology"
+            pkg, core = read_file(f"{base}/physical_package_id"), read_file(f"{base}/core_id")
+            if pkg is None or core is None:
+                _THREAD_CORE = []
+                break
+            keys.append((int(pkg), int(core)))
+        else:
+            order = {k: j for j, k in enumerate(sorted(set(keys)))}
+            _THREAD_CORE = [order[k] for k in keys]
+    return _THREAD_CORE if len(_THREAD_CORE) == n else None
+
+
 # ------------------------------------------------------------------ dynamic
 def collect_cpu() -> dict:
     per_core = psutil.cpu_percent(percpu=True)
@@ -130,11 +152,19 @@ def collect_cpu() -> dict:
     if cur:
         out["freq_mhz_avg"] = round(sum(cur) / len(cur))
         out["freq_mhz_max_core"] = round(max(cur))
+    if len(freqs) == len(per_core) > 1:  # one entry per logical CPU, in the same order as per_core_pct
+        out["freq_mhz_per_thread"] = [round(f.current) if f and f.current else None for f in freqs]
     agg = safe(psutil.cpu_freq)
     if agg:
         out.setdefault("freq_mhz_avg", round(agg.current) if agg.current else None)
         if agg.max:
             out["freq_mhz_rated_max"] = round(agg.max)
+        if agg.min:
+            out["freq_mhz_min"] = round(agg.min)
+    if IS_LINUX:
+        tc = safe(lambda: thread_core_map(len(per_core)))
+        if tc:
+            out["thread_core"] = tc
     if hasattr(os, "getloadavg"):
         out["load_avg"] = [round(x, 2) for x in os.getloadavg()]
     return out
@@ -375,9 +405,13 @@ def collect_nvidia() -> list:
     if not shutil.which("nvidia-smi"):
         return []
     q = "name,utilization.gpu,temperature.gpu,fan.speed,memory.used,memory.total,clocks.gr,power.draw"
-    out = subprocess.check_output(
-        ["nvidia-smi", f"--query-gpu={q}", "--format=csv,noheader,nounits"], text=True, timeout=4
-    )
+    extra = ",power.limit,clocks.max.gr"
+    try:
+        out = subprocess.check_output(["nvidia-smi", f"--query-gpu={q}{extra}", "--format=csv,noheader,nounits"],
+                                      text=True, timeout=4, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:  # an older driver that rejects a field: use the base query
+        out = subprocess.check_output(["nvidia-smi", f"--query-gpu={q}", "--format=csv,noheader,nounits"],
+                                      text=True, timeout=4)
     gpus = []
     for line in out.strip().splitlines():
         f = [x.strip() for x in line.split(",")]
@@ -388,6 +422,8 @@ def collect_nvidia() -> list:
             "mem_used": int(mu * 1048576) if mu is not None else None,
             "mem_total": int(mt * 1048576) if mt is not None else None,
             "clock_mhz": n(f[6]), "power_w": n(f[7]),
+            "power_cap_w": n(f[8]) if len(f) > 8 else None,
+            "clock_mhz_max": n(f[9]) if len(f) > 9 else None,
         })
     return gpus
 
@@ -403,16 +439,25 @@ def collect_amdgpu() -> list:
         g = {"name": "AMD GPU", "util_pct": busy,
              "mem_used": int(read_num(f"{dev}/mem_info_vram_used") or 0) or None,
              "mem_total": int(read_num(f"{dev}/mem_info_vram_total") or 0) or None}
+        gtt_used, gtt_total = read_num(f"{dev}/mem_info_gtt_used"), read_num(f"{dev}/mem_info_gtt_total")
+        if gtt_total:  # system RAM the GPU has mapped (on an APU: borrowed on top of its carve-out)
+            g["gtt_used"], g["gtt_total"] = int(gtt_used or 0), int(gtt_total)
         sclk = read_file(f"{dev}/pp_dpm_sclk") or ""
         m = re.search(r"(\d+)\s*Mhz\s*\*", sclk, re.I)
         if m:
             g["clock_mhz"] = int(m.group(1))
+        levels = [int(x) for x in re.findall(r"(\d+)\s*Mhz", sclk, re.I)]
+        if levels:
+            g["clock_mhz_max"] = max(levels)
         hw = (glob.glob(f"{dev}/hwmon/hwmon*") or [None])[0]
         if hw:
             t = read_num(f"{hw}/temp1_input")
             g["temp_c"] = round(t / 1000, 1) if t else None
             p = read_num(f"{hw}/power1_average") or read_num(f"{hw}/power1_input")
             g["power_w"] = round(p / 1e6, 1) if p else None
+            g["power_label"] = read_file(f"{hw}/power1_label")  # "PPT" on APUs: whole package, CPU included
+            cap = read_num(f"{hw}/power1_cap")
+            g["power_cap_w"] = round(cap / 1e6) if cap else None
             pwm = read_num(f"{hw}/pwm1")
             g["fan_pct"] = round(pwm / 255 * 100) if pwm is not None else None
         # Integrated GPUs share system RAM; tag so the UI can say so
@@ -422,9 +467,45 @@ def collect_amdgpu() -> list:
     return gpus
 
 
+def linux_battery() -> dict:
+    """Extra battery detail from sysfs. Some batteries report energy (uWh/uW), others charge
+    (uAh/uA, converted with the voltage). Identifying fields like serial_number are never read."""
+    for bat in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        if read_num(f"{bat}/present") == 0:
+            continue
+        out = {"status": read_file(f"{bat}/status")}
+        volt = read_num(f"{bat}/voltage_now")
+        vdesign = read_num(f"{bat}/voltage_min_design") or volt
+        p = read_num(f"{bat}/power_now")
+        if p is None:
+            cur = read_num(f"{bat}/current_now")
+            p = cur * volt / 1e6 if cur is not None and volt else None
+        if p is not None:
+            out["power_w"] = round(abs(p) / 1e6, 1)
+        for key, name in (("now", "energy_now_wh"), ("full", "energy_full_wh"), ("full_design", "energy_design_wh")):
+            e = read_num(f"{bat}/energy_{key}")
+            if e is None:
+                c = read_num(f"{bat}/charge_{key}")
+                e = c * vdesign / 1e6 if c is not None and vdesign else None
+            if e:
+                out[name] = round(e / 1e6, 2)
+        cyc = read_num(f"{bat}/cycle_count")
+        if cyc:
+            out["cycles"] = int(cyc)
+        return out
+    return {}
+
+
 def collect_battery():
     b = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
-    return {"pct": round(b.percent), "plugged": b.power_plugged} if b else None
+    if not b:
+        return None
+    out = {"pct": round(b.percent), "plugged": b.power_plugged}
+    if b.secsleft is not None and b.secsleft > 0 and not b.power_plugged:  # negatives are "unknown"/"unlimited"
+        out["secs_left"] = int(b.secsleft)
+    if IS_LINUX:
+        out.update(safe(linux_battery, {}) or {})
+    return out
 
 
 def physical_counters():

@@ -7,13 +7,13 @@
 ```
 
 * **reporter/hwreport.py** runs on each computer. It reports:
-  - CPU usage, per-thread load and clock speed
+  - CPU usage, per-thread load and clock speed, which threads share a core, and the load average
   - RAM and swap
   - every temperature sensor, fan RPM and fan duty %
   - free space per drive (ZFS per pool, with pool health)
   - disk and network throughput
-  - GPU load, temperature, clock and VRAM
-  - battery
+  - GPU load, temperature, clock, power and memory (VRAM; on AMD also the system RAM the GPU has mapped, GTT)
+  - battery charge, which way power is flowing and how fast, capacity against design, and cycle count
 
   Its only dependency is `psutil`.
 * **server/hwdash_server.py** uses the Python standard library only and keeps no data on disk. It holds about 6 minutes of history per machine in memory and serves the dashboard.
@@ -27,7 +27,7 @@ A machine that stops reporting turns grey ("Offline · 3m ago") after about 10 s
 reporter/hwreport.py      the reporter (one file)
 server/hwdash_server.py   the server (one file)
 server/static/index.html  the dashboard page
-server/static/bridge.html the Bridge view: a stylized gauge display of the same data, at /bridge
+server/static/bridge.html the Bridge view: a stylized display of the same data, at /bridge
 deploy/                   install.sh, systemd units, hwdash.env.example,
                           hwdash-reporter-proxmox.conf (root drop-in for --proxmox)
 ```
@@ -192,6 +192,8 @@ For the server, deleting the container does the same.
 
 * **Throughput** counts only physical NICs and disks. Bridges, tap/veth, Docker, VPN tunnels, LVM and zvols would otherwise count the same bytes several times.
 * **Fan %** only appears where the hardware reports a PWM duty cycle; otherwise you see RPM. ThinkPad `pwm1` is ignored because it doesn't reflect the real speed.
+* **GPU power on an AMD APU** (Radeon graphics built into a Ryzen laptop or handheld chip) is the whole processor package, CPU cores included: the kernel's amdgpu sensor (`PPT`) measures the package, not the GPU alone. Both views label it that way. A discrete card's reading is the card's own board power.
+* **The Bridge view** draws each reading as what it physically is: a clock signal per hardware thread, a run queue for the load average, memory pools on one scale where they physically sit (RAM on the board, VRAM on the card, swap on disk), and power as 5-joule packets, so more packets per second means more watts. The page's legends give the scales. Hosts on reporter 1.0 still show, with the average clock in every lane.
 * **CPU temp** on the headline tile is the first of these that exists: k10temp Tctl (AMD), coretemp Package (Intel), cpu_thermal (Raspberry Pi), or ThinkPad CPU. Every other sensor is listed below it.
 * **Running it by hand:** `python3 server/hwdash_server.py --port 8787` and `python3 reporter/hwreport.py --server http://localhost:8787` work from any checkout; see `--help`.
 * **Windows/macOS:** the reporter also runs there with reduced sensors; see the notes at the top of `reporter/hwreport.py`. Deployment here is Linux-only.
