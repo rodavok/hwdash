@@ -40,8 +40,11 @@ hosts: dict[str, dict] = {}   # name -> {"snap", "last_seen", "history": deque}
 def history_point(snap: dict, now: float) -> list:
     cpu = snap.get("cpu") or {}
     mem = snap.get("mem") or {}
+    gpus = snap.get("gpus") or []
+    # [time, cpu %, mem %, cpu °C, avg MHz, [°C per GPU, in snapshot order]]
     return [round(now, 1), cpu.get("usage_pct"), mem.get("pct"),
-            snap.get("cpu_temp_c"), cpu.get("freq_mhz_avg")]
+            snap.get("cpu_temp_c"), cpu.get("freq_mhz_avg"),
+            [g.get("temp_c") if isinstance(g, dict) else None for g in gpus]]
 
 
 def record(snap: dict):

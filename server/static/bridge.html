@@ -28,6 +28,8 @@
     memory      cells of one fixed size, drawn where the bytes physically live (board, card, disk)
     power       energy packets of 5 J drifting at one speed: packets per second = watts
     fans        rotors turning at 1/30 of measured RPM
+    temperature heat stripes, one per history sample, on a colour scale that reaches the alert
+                colours exactly at the sensor's own caution, warning and critical points
 
   OLED/HDR: true black, dim static chrome, brightness reserved for data, wide-gamut (P3) colors
   where the display has them, and a 1 px drift every few minutes against burn-in.
@@ -231,7 +233,7 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
 .note::before { content: "◌ "; }
 
 /* dials */
-.dials { display: grid; grid-template-columns: repeat(3, minmax(0, 290px)); justify-content: space-evenly; gap: 4px; margin-top: 10px; }
+.dials { display: grid; grid-template-columns: repeat(2, minmax(0, 290px)); justify-content: space-evenly; gap: 4px; margin-top: 10px; }
 .dial svg { display: block; width: 100%; height: auto; overflow: visible; }
 .dial .bezel { fill: none; stroke: var(--frame-dim); stroke-width: 2; }
 .dial .bezel.thin { stroke: var(--frame); stroke-width: 1; stroke-dasharray: 1 5; opacity: .6; }
@@ -262,6 +264,31 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
 .dial[data-sev="critical"] .val, .dial[data-sev="critical"] .sub { fill: var(--critical); }
 .dial.nosig .val { fill: var(--lost); font: 700 17px var(--f-label); letter-spacing: .12em; }
 .dial.nosig .ptr path { fill: var(--lost); }
+
+/* heat stripes: a level creeping toward a limit, not a rate, so no needle. One stripe per history
+   sample; the colour runs dark -> data -> white, then switches to the alert colours exactly where
+   sevTemp starts calling it an alert, so a hot colour always comes with its alert text. */
+.heat { --hn: 92px; display: grid; gap: 3px; min-width: 0; }
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) var(--hn); gap: 12px; align-items: stretch; }
+.hstrip { display: block; width: 100%; height: 56px; border: 1px solid var(--frame-dim); cursor: crosshair; }
+.hstrip rect { opacity: .9; }
+.hnow { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-width: 0; }
+.hname { font: 700 10px var(--f-label); letter-spacing: .2em; color: var(--frame); }
+.hval { font: 700 30px/1 var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hval small { font-size: 13px; color: var(--text-dim); margin-left: 2px; }
+.hsub { font-size: 9.5px; letter-spacing: .08em; color: var(--text-dim); margin-top: 3px; white-space: nowrap; }
+.heat[data-sev="warning"] :is(.hval, .hsub) { color: var(--warning); }
+.heat[data-sev="serious"] :is(.hval, .hsub) { color: var(--serious); }
+.heat[data-sev="critical"] :is(.hval, .hsub) { color: var(--critical); }
+.heat.nosig .hval { font: 700 13px var(--f-label); color: var(--lost); letter-spacing: .12em; }
+.heat.nosig .hstrip { border-style: dashed; }
+.hfoot, .hscale { margin-right: calc(var(--hn) + 12px); }
+.hfoot { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .12em; color: var(--text-dim); }
+.hgrad { height: 4px; margin-top: 4px; }
+.hticks { position: relative; height: 15px; font-size: 9px; color: var(--text-dim); }
+.hticks span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.hticks span:first-child { transform: none; }
+.hticks span.end { transform: translateX(-100%); }
 
 /* clock lanes: each hardware thread's clock as a square wave, lit where it was busy */
 .lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 5px 18px; }
@@ -390,10 +417,10 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
 
 /* gpu */
 .gpu-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 20px; align-items: center; }
-.gpu-grid .gd { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); gap: 6px; }
+.gpu-grid .gd { display: grid; grid-template-columns: minmax(0, 200px); justify-content: center; }
 .gside { display: grid; gap: 8px; min-width: 0; }
 .gside .prow { margin-top: 0; }
-@container (min-width: 620px) { .gpu-grid { grid-template-columns: 340px minmax(0, 1fr); } }
+@container (min-width: 620px) { .gpu-grid { grid-template-columns: 220px minmax(0, 1fr); } }
 
 /* waveform scopes */
 .scopes { display: grid; gap: 10px; }
@@ -538,7 +565,6 @@ function sevTemp(t, high, crit) {
   const c = crit || 100, h = high || Math.min(c - 10, 85);
   return t >= c - 3 ? "critical" : t >= h ? "serious" : t >= h - 10 ? "warning" : "";
 }
-const TEMP_ZONES = [{ from: 75, to: 85, sev: "warning" }, { from: 85, to: 97, sev: "serious" }, { from: 97, to: 100, sev: "critical" }];
 const RANK = { "": 0, warning: 1, serious: 2, critical: 3 };
 const SEV_COLOR = { warning: "var(--warning)", serious: "var(--serious)", critical: "var(--critical)" };
 const LEVELS = {
@@ -977,22 +1003,123 @@ document.addEventListener("mousemove", ev => {
   tip.style.top = (ev.clientY - tip.offsetHeight - 12) + "px";
 });
 
+// ---------- heat stripes: temperature over the history window, one stripe per sample
+const HEAT_FLOOR = 20, HEAT_MIN_STRIPES = 180;   // 180 = the server's history window (6 min at 2 s)
+const tempLimits = (high, crit) => { const c = crit || 100; return { c, h: high || Math.min(c - 10, 85), assumed: !crit }; };  // as sevTemp
+function heatStops(high, crit) {
+  const { c, h } = tempLimits(high, crit);
+  const raw = [[HEAT_FLOOR, "var(--data-dim)"], [h - 34, "var(--data-mid)"], [h - 20, "var(--data)"], [h - 10.05, "var(--energy)"],
+               [h - 10, "var(--warning)"], [h, "var(--serious)"], [c - 3, "var(--critical)"], [Math.max(c, h + 1), "var(--critical)"]];
+  const out = [];
+  for (const s of raw) if (!out.length || s[0] > out[out.length - 1][0]) out.push(s);
+  return out;
+}
+const heatCache = new Map();
+function heatColor(t, high, crit) {
+  const key = `${t}|${high}|${crit}`;
+  let col = heatCache.get(key);
+  if (col) return col;
+  const st = heatStops(high, crit);
+  col = st[st.length - 1][1];
+  if (t <= st[0][0]) col = st[0][1];
+  else for (let i = 1; i < st.length; i++) if (t <= st[i][0]) {
+    const p = (t - st[i - 1][0]) / (st[i][0] - st[i - 1][0]);
+    col = `color-mix(in oklab, ${st[i][1]} ${(p * 100).toFixed(0)}%, ${st[i - 1][1]})`; break;
+  }
+  if (heatCache.size > 4000) heatCache.clear();
+  heatCache.set(key, col);
+  return col;
+}
+function makeHeat(name = "") {
+  const n = frag(`<div class="heat"><div class="hrow"><svg class="hstrip" viewBox="0 0 ${HEAT_MIN_STRIPES} 40" preserveAspectRatio="none" role="img"></svg>` +
+    `<div class="hnow"><span class="hname"></span><b class="hval"></b><span class="hsub"></span></div></div>` +
+    `<div class="hfoot"><span class="hspan"></span><span>NOW</span></div><div class="hscale"><div class="hgrad"></div><div class="hticks"></div></div></div>`);
+  const nm = $(".hname", n); setText(nm, name); nm.hidden = !name;
+  n._h = { rects: [], pts: [], W: HEAT_MIN_STRIPES, off: 0 };
+  return n;
+}
+// pts: [[time, °C or null], ...] oldest first; now: the current reading; high/crit: the sensor's own limits.
+function setHeat(n, { pts, now, high, crit, label, host, none }) {
+  const H = n._h, svg = $(".hstrip", n), L = tempLimits(high, crit), has = now != null, sev = has ? sevTemp(now, high, crit) : "";
+  const W = Math.max(HEAT_MIN_STRIPES, pts.length), off = W - pts.length;
+  if (W !== H.W) { svg.setAttribute("viewBox", `0 0 ${W} 40`); H.W = W; }
+  while (H.rects.length < W) { const r = S("rect", { x: H.rects.length, y: 0, width: 1.04, height: 40 }); svg.append(r); H.rects.push(r); }
+  for (let i = 0; i < W; i++) {
+    const p = pts[i - off], v = p ? p[1] : null, f = v == null ? "transparent" : heatColor(v, high, crit), r = H.rects[i];
+    if (r._f !== f) { r.style.fill = f; r._f = f; }
+  }
+  Object.assign(H, { pts, off, label, host });
+  n.dataset.sev = sev; n.classList.toggle("nosig", !has);
+  const v = $(".hval", n);
+  if (has) {
+    if (v.childNodes.length !== 2) v.replaceChildren("", document.createElement("small"));
+    setText(v.firstChild, fmtNum(now, 1)); setText(v.lastChild, "°C");
+  } else setText(v, "NO SIGNAL");
+  let pk = null; for (const p of pts) if (p[1] != null && (pk == null || p[1] > pk)) pk = p[1];
+  setText($(".hsub", n), has ? [sev ? rowTag(sev, true) : "", pk != null ? `PEAK ${fmtNum(pk, 0)} °C` : ""].filter(Boolean).join(" · ") : none || "");
+  // nothing measured in the whole window: no time axis or colour scale under an empty strip
+  $(".hfoot", n).hidden = $(".hscale", n).hidden = !has && pk == null;
+  const span = pts.length > 1 ? pts[pts.length - 1][0] - pts[0][0] : 0;
+  setText($(".hspan", n), span >= 60 ? `${fmtDur(span).toUpperCase()} AGO` : span >= 1 ? `${Math.round(span)} s AGO` : "");
+  const gk = `${L.h}|${L.c}`;
+  if (n._gk !== gk) {
+    n._gk = gk;
+    const pos = t => clamp((t - HEAT_FLOOR) / (L.c - HEAT_FLOOR) * 100, 0, 100);
+    $(".hgrad", n).style.background = `linear-gradient(90deg, ${heatStops(high, crit).map(([t, c]) => `${c} ${pos(t).toFixed(1)}%`).join(", ")})`;
+    const marks = [[HEAT_FLOOR, `${HEAT_FLOOR}`], [L.h - 10, `${L.h - 10}`], [L.h, `${L.h}`], [L.c, `${L.c} °C`]];
+    $(".hticks", n).replaceChildren(...marks.map(([t, txt], i) => {
+      const s = document.createElement("span"); s.style.left = pos(t) + "%"; s.textContent = txt;
+      if (i === marks.length - 1) s.className = "end";
+      return s;
+    }));
+    $(".hscale", n).title = `Colour scale: caution from ${L.h - 10} °C, warning from ${L.h} °C, critical from ${L.c - 3} °C` +
+      (L.assumed ? " (the sensor reports no limit, so 100 °C is assumed)" : " (the sensor's own limits)");
+  }
+  svg.setAttribute("aria-label", `${label}: ${has ? fmtNum(now, 1) + " °C" : "no signal"}${pk != null ? `, peak ${fmtNum(pk, 0)} °C in the window` : ""}`);
+}
+// The sensor the reporter took cpu_temp_c from (same order as pick_cpu_temp in hwreport.py), for its limits.
+const CPU_TEMP_PREFS = [["k10temp", "Tctl"], ["k10temp", "Tdie"], ["coretemp", "Package id 0"], ["zenpower", "Tdie"], ["cpu_thermal", null], ["thinkpad", "CPU"]];
+function cpuSensor(s) {
+  const temps = s.temps || [];
+  for (const [chip, label] of CPU_TEMP_PREFS) {
+    const t = temps.find(t => t.chip === chip && (label == null || t.label === label));
+    if (t) return t.c === s.cpu_temp_c ? t : {};
+  }
+  return {};
+}
+// amdgpu's "edge" sensor is the one the reporter reads for temp_c; only unambiguous with one GPU.
+const gpuSensor = s => ((s.gpus || []).length === 1 && (s.temps || []).find(t => /^amdgpu/i.test(t.chip) && t.label === "edge")) || {};
+document.addEventListener("mousemove", ev => {
+  const svg = ev.target.closest && ev.target.closest(".hstrip"), H = svg && svg.closest(".heat")._h;
+  if (!H || !lastData) return;
+  const tip = $("#tip"), r = svg.getBoundingClientRect(), i = Math.floor((ev.clientX - r.left) / r.width * H.W) - H.off;
+  const p = H.pts[i];
+  if (!p || p[1] == null) { tip.style.display = "none"; return; }
+  const b = document.createElement("b"); b.textContent = `${fmtNum(p[1], 1)} °C`;
+  tip.replaceChildren(b, document.createElement("br"), `${H.label} · ${H.host} · ${ago(lastData.server_time - p[0])}`);
+  tip.style.display = "block";
+  tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 12) + "px";
+  tip.style.top = (ev.clientY - tip.offsetHeight - 12) + "px";
+});
+
 // ---------- gpu, proxmox guest
 function makeGpu() {
   const n = frag(`<section class="mod"><h3>GPU<span class="aux"></span></h3><div class="gpu-grid"><div class="gd"></div>` +
-    `<div class="gside"><div class="gclock"></div><div class="gpow"></div><div class="gcap mlist"></div><div class="gfan mlist"></div></div></div></section>`);
+    `<div class="gside"><div class="gheat"></div><div class="gclock"></div><div class="gpow"></div><div class="gcap mlist"></div><div class="gfan mlist"></div></div></div></section>`);
   n._load = makeDial({ title: "BUSY", min: 0, max: 100, majors: [0, 50, 100], minor: 10, unit: "%", fmt: v => fmtNum(v, 0), segs: 30 });
-  n._temp = makeDial({ title: "TEMP", min: 20, max: 100, majors: [20, 60, 100], minor: 10, unit: "°C", fmt: v => fmtNum(v, 0), zones: TEMP_ZONES, segs: 30 });
-  $(".gd", n).append(n._load.el, n._temp.el);
+  $(".gd", n).append(n._load.el);
+  n._heat = makeHeat("TEMP"); $(".gheat", n).append(n._heat);
   n._lane = makeLane("gpu"); $(".gclock", n).append(n._lane);
   n._pow = makePowerRow(); $(".gpow", n).append(n._pow);
   return n;
 }
-function setGpu(n, g, lost) {
+// i: this GPU's place in snap.gpus, which is also its place in each history point's GPU list
+function setGpu(n, g, i, { lost, s, hist, host }) {
   setText($(".aux", n), `${g.name}${g.integrated ? " · INTEGRATED" : ""}`);
   n._load.set(g.util_pct);
-  const ts = sevTemp(g.temp_c);
-  n._temp.set(g.temp_c, { sev: ts, sub: ts ? rowTag(ts, true) : "" });
+  const gs = gpuSensor(s);
+  setHeat(n._heat, { pts: hist.map(p => [p[0], Array.isArray(p[5]) ? p[5][i] ?? null : null]), now: g.temp_c,
+    high: gs.high, crit: gs.crit, label: "GPU TEMP", host, none: "NO TEMP SENSOR" });
   setLane(n._lane, { label: "CLK", mhz: g.clock_mhz, busy: g.util_pct, frozen: lost,
     fig: `${fmtNum(g.clock_mhz)} MHz `, sub: g.clock_mhz_max ? `/ ${fmtNum(g.clock_mhz_max)}` : "",
     title: `GPU core clock ${fmtNum(g.clock_mhz)} MHz${g.clock_mhz_max ? ` (top step ${g.clock_mhz_max} MHz)` : ""}; lit share = ${fmtNum(g.util_pct)}% busy` });
@@ -1039,6 +1166,7 @@ const UNIT_HTML = `
 <div class="u-reason" data-r="reason"></div>
 <div class="u-body">
   <div class="dials" data-r="dials"></div>
+  <section class="mod"><h3>CORE TEMP<span class="aux" data-r="heataux"></span></h3><div data-r="heat"></div></section>
   <section class="mod" data-r="lanesmod"><h3>CLOCK LANES<span class="aux" data-r="lanesaux"></span></h3>
     <div class="lanes" data-r="lanes"></div></section>
   <section class="mod" data-r="queuemod"><h3>RUN QUEUE<span class="aux">1-MIN LOAD AVERAGE</span></h3><div data-r="queue"></div></section>
@@ -1077,15 +1205,14 @@ function createUnit(name) {
   root._u = u;
   u.load = makeDial({ title: "BUSY", min: 0, max: 100, majors: [0, 25, 50, 75, 100], minor: 5, unit: "%", fmt: v => fmtNum(v, v < 10 ? 1 : 0) });
   u.clockSlot = document.createElement("div");
-  u.temp = makeDial({ title: "CORE TEMP", min: 20, max: 100, majors: [20, 40, 60, 80, 100], minor: 5, unit: "°C", fmt: v => fmtNum(v, 1), zones: TEMP_ZONES });
-  r.dials.append(u.load.el, u.clockSlot, u.temp.el);
+  r.dials.append(u.load.el, u.clockSlot);
+  u.heat = makeHeat(); r.heat.append(u.heat);
   u.queue = makeQueue(); r.queue.append(u.queue);
   u.batt = makeBattery(); r.battery.append(u.batt);
   u.pkg = makePowerRow(); r.pkg.append(u.pkg);
   u.io = ["DISK READ", "DISK WRITE", "NET DOWN", "NET UP"].map(() => { const row = meterRow(); r.io.append(row); return row; });
   u.scopeLoad = makeScope("BUSY", 1, 0, 100, v => `${fmtNum(v, 0)}%`);
-  u.scopeTemp = makeScope("CORE TEMP", 3, 20, 100, v => `${fmtNum(v, 1)} °C`);
-  r.scopes.append(u.scopeLoad.el, u.scopeTemp.el);
+  r.scopes.append(u.scopeLoad.el);
   r.remove.addEventListener("click", async () => {
     await fetch("/api/forget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: u.name }) });
     if (lastData) lastData.hosts = lastData.hosts.filter(h => h.name !== u.name);
@@ -1128,12 +1255,12 @@ function updateUnit(u, h) {
   }
   u.clock.set(c.freq_mhz_avg ? c.freq_mhz_avg / 1000 : null,
     { peak: c.freq_mhz_max_core ? c.freq_mhz_max_core / 1000 : null });
-  const tsev = sevTemp(s.cpu_temp_c), pt = peakOf(hist, 3);
-  u.temp.set(s.cpu_temp_c, {
-    sev: tsev, peak: s.cpu_temp_c != null ? pt : null,
-    sub: s.cpu_temp_c == null ? "NO CPU SENSOR" : [tsev ? rowTag(tsev, true) : "", pt != null ? `PEAK ${fmtNum(pt, 0)} °C${tsev ? "" : spanTxt}` : ""].filter(Boolean).join(" · "),
-  });
-  u.temp.el.title = "CPU package temperature. Bands: caution 75, warning 85, critical 97 °C. Hollow marker: highest in the history window.";
+
+  // ----- core temp: heat stripes, coloured against the CPU sensor's own limits
+  const cs = cpuSensor(s), cl = tempLimits(cs.high, cs.crit);
+  setHeat(u.heat, { pts: hist.map(p => [p[0], p[3]]), now: s.cpu_temp_c, high: cs.high, crit: cs.crit,
+    label: "CORE TEMP", host: h.name, none: "NO CPU SENSOR" });
+  setText(r.heataux, s.cpu_temp_c != null && cl.assumed ? `NO LIMIT REPORTED · ${cl.c} °C ASSUMED` : "");
 
   // ----- clock lanes, grouped by physical core
   const busy = c.per_core_pct || [], perT = c.freq_mhz_per_thread, tc = c.thread_core;
@@ -1236,7 +1363,7 @@ function updateUnit(u, h) {
   setText(r.tempsnone, s.sensor_source ? `NO SIGNAL · ${s.sensor_source}` : "NO THERMAL SENSORS REPORTED");
 
   // ----- gpu
-  syncList(r.gpus, gpus, (g, i) => `${g.name}|${i}`, makeGpu, (n, g) => setGpu(n, g, lost));
+  syncList(r.gpus, gpus, (g, i) => `${g.name}|${i}`, makeGpu, (n, g, i) => setGpu(n, g, i, { lost, s, hist, host: h.name }));
 
   // ----- i/o (log scale: these span six orders of magnitude)
   [["DISK READ", io.disk_read_bps], ["DISK WRITE", io.disk_write_bps], ["NET DOWN", io.net_rx_bps], ["NET UP", io.net_tx_bps]]
@@ -1244,7 +1371,6 @@ function updateUnit(u, h) {
 
   // ----- waveforms
   u.scopeLoad.set(hist, h.name);
-  u.scopeTemp.set(hist, h.name);
 
   // ----- proxmox
   const pve = s.proxmox;

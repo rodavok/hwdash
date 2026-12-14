@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bridge · gauge alternatives</title>
+<style>
+:root {
+  color-scheme: dark;
+  --frame: #8d62d8; --frame-dim: #241a3d;
+  --text: #ece6ff; --text-dim: #847ca3; --title: #d9d1f2; --brand: #c9c0e6;
+  --data: #3ee8ff; --data-mid: #1b6478; --data-dim: #0a2733;
+  --gpu: #ff4fc8; --energy: #f4f0ff; --ok: #4dff8a;
+  --warning: #ffd23f; --warning-dim: #332a0c;
+  --serious: #ff8a1f; --serious-dim: #36200d;
+  --critical: #ff2d4a; --critical-dim: #3b0c16;
+  --lost: #6d6490;
+  --f-head: "DejaVu Serif", "Times New Roman", serif;
+  --f-label: "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-num: "Nimbus Sans Narrow", "Arial Narrow", "Roboto Condensed", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Helvetica Neue", sans-serif;
+}
+@media (color-gamut: p3) {
+  :root { --data: color(display-p3 0.12 0.93 1); --warning: color(display-p3 1 0.84 0.05);
+          --serious: color(display-p3 1 0.5 0); --critical: color(display-p3 1 0.08 0.25); }
+}
+:root[data-scheme="phosphor"] {
+  --frame: #358a5b; --frame-dim: #0f2c1d; --text: #ddffe9; --text-dim: #6f9c82; --title: #cdeedb; --brand: #b3d9c3;
+  --data: #44ff99; --data-mid: #1a6b40; --data-dim: #072b17; --energy: #f2fff7; --lost: #5a7364;
+}
+:root[data-scheme="graphite"] {
+  --frame: #767b85; --frame-dim: #222429; --text: #eef0f3; --text-dim: #858b96; --title: #dde1e7; --brand: #c4c8cf;
+  --data: #dfe4ec; --data-mid: #5d636d; --data-dim: #1f2227; --energy: #ffffff; --lost: #676b73;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: #000; }
+body { color: var(--text); font: 13px/1.4 var(--f-label); padding-bottom: 40px; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
+
+.top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center;
+  padding: 10px 14px 12px; background: #000; border-bottom: 1px solid var(--frame-dim); }
+.brand-name { font: 900 22px/1 var(--f-head); letter-spacing: .06em; color: var(--brand); }
+.brand-sub { font-size: 9.5px; letter-spacing: .26em; color: var(--text-dim); margin-top: 3px; }
+.ctl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctl .k { font-size: 9px; letter-spacing: .24em; color: var(--text-dim); margin-right: 2px; }
+.btn { font: 700 10.5px/1 var(--f-label); letter-spacing: .14em; color: var(--text-dim); background: transparent;
+  border: 1px solid var(--frame-dim); padding: 8px 10px; cursor: pointer; }
+.btn:hover { color: var(--text); border-color: var(--frame); }
+.btn[aria-pressed="true"] { color: var(--text); border-color: var(--frame); background: color-mix(in srgb, var(--frame) 20%, transparent); }
+
+main { padding: 4px 14px; max-width: 1240px; margin: 0 auto; }
+.sec { margin-top: 28px; }
+.sec > h2 { font: 900 28px/1 var(--f-head); letter-spacing: .03em; color: var(--title); margin: 0 0 10px; text-transform: uppercase; }
+.verdict { border-left: 2px solid var(--frame); padding: 8px 12px; max-width: 900px;
+  background: color-mix(in srgb, var(--frame) 8%, transparent); font-size: 12px; }
+.verdict b { display: block; color: var(--frame); letter-spacing: .2em; font-size: 10.5px; margin-bottom: 3px; }
+.verdict b em { font-style: normal; color: var(--text); }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.opt { position: relative; border: 1px solid var(--frame-dim); padding: 12px 14px 14px; min-width: 0; container-type: inline-size; }
+.opt.wide { grid-column: 1 / -1; }
+.opt::before, .opt::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.opt::before { top: -1px; left: -1px; border-top: 2px solid var(--frame); border-left: 2px solid var(--frame); }
+.opt::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--frame); border-right: 2px solid var(--frame); }
+.opt.cur::before, .opt.cur::after { border-color: var(--frame-dim); }
+.opt h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 700 11px/1.2 var(--f-label); letter-spacing: .22em; color: var(--frame); }
+.opt h3::before { content: ""; width: 5px; height: 10px; background: var(--frame); transform: skewX(-20deg); }
+.opt h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--frame-dim), transparent); }
+.opt.cur h3 { color: var(--text-dim); } .opt.cur h3::before { background: var(--text-dim); }
+.why { font-size: 11px; color: var(--text-dim); margin: 0 0 12px; }
+.k { font-size: 9px; letter-spacing: .22em; color: var(--text-dim); display: block; }
+.nosig { color: var(--lost) !important; font: 700 15px var(--f-label) !important; letter-spacing: .12em; }
+[data-sev="warning"] { --sev: var(--warning); } [data-sev="serious"] { --sev: var(--serious); } [data-sev="critical"] { --sev: var(--critical); }
+
+/* ---- current dial (copied from bridge.html) */
+.dial { max-width: 250px; margin: 0 auto; }
+.dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dial .bezel { fill: none; stroke: var(--frame-dim); stroke-width: 2; }
+.dial .bezel.thin { stroke: var(--frame); stroke-width: 1; stroke-dasharray: 1 5; opacity: .6; }
+.dial .disc { fill: none; stroke: var(--frame-dim); stroke-width: 1; }
+.dial .band { fill: none; stroke-width: 3; }
+.dial .band.warning { stroke: var(--warning); } .dial .band.serious { stroke: var(--serious); } .dial .band.critical { stroke: var(--critical); }
+.dial .tick { stroke: var(--text-dim); stroke-width: 1; opacity: .7; } .dial .tick.major { stroke-width: 2; opacity: 1; }
+.dial .tl { fill: var(--text-dim); font: 10px var(--f-label); text-anchor: middle; dominant-baseline: central; }
+.dial .segs { filter: drop-shadow(0 0 2px var(--data)); }
+.dial .seg { stroke: var(--data-dim); stroke-width: 5.5; transition: stroke .35s; } .dial .seg.on { stroke: var(--data); }
+.dial .seg.z-warning { stroke: var(--warning-dim); } .dial .seg.z-warning.on { stroke: var(--warning); }
+.dial .seg.z-serious { stroke: var(--serious-dim); } .dial .seg.z-serious.on { stroke: var(--serious); }
+.dial .seg.z-critical { stroke: var(--critical-dim); } .dial .seg.z-critical.on { stroke: var(--critical); }
+.dial .ptr, .dial .pk { transform-box: view-box; transform-origin: 110px 110px; transition: transform 1.1s cubic-bezier(.25,.8,.25,1); }
+.dial .ptr path { fill: var(--text); } .dial .pk path { fill: none; stroke: var(--frame); stroke-width: 1.5; }
+.dial .val { font: 700 36px var(--f-num); fill: var(--text); text-anchor: middle; }
+.dial .val .u { font-size: 15px; fill: var(--text-dim); }
+.dial .sub { font: 9.5px var(--f-label); fill: var(--text-dim); letter-spacing: .1em; text-anchor: middle; }
+.dial .ttl { font: 700 12px var(--f-label); letter-spacing: .26em; fill: var(--frame); text-anchor: middle; }
+.dial[data-sev] .val, .dial[data-sev] .sub { fill: var(--sev, var(--text)); }
+.dial.ns .val { fill: var(--lost); font: 700 17px var(--f-label); letter-spacing: .12em; }
+
+/* ---- A: headroom rail */
+.hr-head { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: flex-end; margin-bottom: 12px; }
+.hr-big { font: 700 44px/0.95 var(--f-num); font-variant-numeric: tabular-nums; color: var(--sev, var(--data)); }
+.hr-big small { font-size: 17px; color: var(--text-dim); margin-left: 3px; }
+.hr-s b { font: 700 19px/1.1 var(--f-num); font-variant-numeric: tabular-nums; }
+.hr-s b[data-dir="up"] { color: var(--text); } .hr-s b[data-dir="down"] { color: var(--data); }
+.rail { position: relative; height: 34px; margin: 14px 0 0; }
+.rail-track { position: absolute; left: 0; right: 0; top: 10px; height: 16px; overflow: hidden; }
+.rail-grad { position: absolute; inset: 0; }
+.rail-mask { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(0,0,0,.8); transition: left .9s cubic-bezier(.25,.8,.25,1); }
+.rail-segs { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 7px, #000 7px 9px); }
+.rail-wall { position: absolute; top: 4px; bottom: 2px; right: -2px; width: 4%;
+  background: repeating-linear-gradient(-45deg, var(--critical-dim) 0 4px, transparent 4px 8px); border-left: 2px solid var(--critical); }
+.rail-now { position: absolute; top: 3px; width: 2px; height: 30px; margin-left: -1px; background: var(--text);
+  box-shadow: 0 0 6px var(--text); transition: left .9s cubic-bezier(.25,.8,.25,1); }
+.rail-pk { position: absolute; top: -3px; margin-left: -5px; width: 0; height: 0; border: 5px solid transparent; border-top: 7px solid var(--frame); transition: left .9s; }
+.rail-range { position: absolute; top: 29px; height: 2px; background: var(--text-dim); opacity: .7; transition: left .9s, width .9s; }
+.axis { position: relative; height: 16px; font-size: 9.5px; color: var(--text-dim); margin-top: 3px; }
+.axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.axis span:first-child { transform: none; } .axis span.end { transform: translateX(-100%); }
+.axis span i { position: absolute; left: 50%; top: -5px; height: 4px; border-left: 1px solid var(--text-dim); }
+.foot { font-size: 10.5px; letter-spacing: .08em; color: var(--text-dim); margin-top: 8px; min-height: 1.4em; }
+.foot b { color: var(--sev, var(--text)); font-weight: 400; }
+
+/* ---- B: heat stripes */
+.stripes-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: stretch; }
+.stripes { display: block; width: 100%; height: 76px; border: 1px solid var(--frame-dim); background: #000; }
+.st-now { display: flex; flex-direction: column; justify-content: center; text-align: right; min-width: 5.2em; }
+.st-now b { font: 700 34px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--sev, var(--text)); }
+.st-now b small { font-size: 14px; color: var(--text-dim); }
+.st-now span { font-size: 10px; letter-spacing: .1em; color: var(--sev, var(--text-dim)); margin-top: 4px; }
+.st-axis { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .12em; color: var(--text-dim); margin-top: 4px; padding-right: calc(5.2em + 12px); }
+.legend { margin-top: 12px; }
+.legend .lg { height: 6px; }
+
+/* ---- C: thermal array */
+.ta { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+.ta > div { min-width: 0; max-width: 100%; }
+.ta-chip { font-size: 10px; letter-spacing: .16em; color: var(--text-dim); margin-bottom: 5px; }
+.ta-chip b { color: var(--text); font-weight: 400; }
+.tiles { display: flex; flex-wrap: wrap; gap: 5px; }
+.tile { position: relative; width: 104px; padding: 7px 8px 10px; border: 1px solid var(--heat); min-width: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--heat) 26%, #000), color-mix(in oklab, var(--heat) 8%, #000));
+  transition: border-color .8s, background .8s; }
+.tile .tl { display: block; font-size: 10px; letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .tv { display: block; font: 700 25px/1.05 var(--f-num); font-variant-numeric: tabular-nums; color: var(--text); }
+.tile .tv small { font-size: 12px; color: var(--text-dim); margin-left: 1px; }
+.tile .tt { display: block; font-size: 9.5px; letter-spacing: .08em; color: var(--sev, var(--text-dim)); min-height: 1.3em; }
+.tile .tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--heat); box-shadow: 0 0 6px var(--heat); transition: width .8s; }
+.tile.hottest { box-shadow: 0 0 0 1px var(--heat), 0 0 14px color-mix(in oklab, var(--heat) 55%, transparent); }
+
+/* ---- busy: load profile */
+.prof-head { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: flex-end; margin-bottom: 10px; }
+.prof-head b { font: 700 19px/1.1 var(--f-num); font-variant-numeric: tabular-nums; }
+.prof-head .big { font: 700 44px/0.95 var(--f-num); color: var(--data); }
+.prof-head .big small { font-size: 17px; color: var(--text-dim); margin-left: 2px; }
+.prof { display: flex; gap: 3px; height: 70px; align-items: stretch; border-bottom: 1px solid var(--frame-dim); padding-bottom: 2px; }
+.prof span { flex: 1 1 0; min-width: 2px; position: relative; background: var(--data-dim); }
+.prof span i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--data); box-shadow: 0 0 5px var(--data); transition: height .8s cubic-bezier(.25,.8,.25,1); }
+.prof-axis { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .12em; color: var(--text-dim); margin-top: 4px; }
+
+/* ---- busy: thread ring */
+.ring { max-width: 250px; margin: 0 auto; }
+.ring svg { display: block; width: 100%; height: auto; }
+.ring .wd { fill: var(--data-dim); } .ring .wl { fill: var(--data); }
+.ring .rv { font: 700 40px var(--f-num); fill: var(--text); text-anchor: middle; }
+.ring .rv .u { font-size: 16px; fill: var(--text-dim); }
+.ring .rs { font: 9.5px var(--f-label); fill: var(--text-dim); letter-spacing: .12em; text-anchor: middle; }
+.ring .ttl { font: 700 12px var(--f-label); letter-spacing: .26em; fill: var(--frame); text-anchor: middle; }
+.ring .pk { fill: none; stroke: var(--frame); stroke-width: 1.2; }
+
+/* ---- clock spread */
+.cs svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cs .base { stroke: var(--frame-dim); stroke-width: 1; }
+.cs .gt { stroke: var(--text-dim); stroke-width: 1; } .cs .gl { fill: var(--text-dim); font: 9.5px var(--f-label); text-anchor: middle; }
+.cs .thr { stroke-width: 2; transition: transform .8s cubic-bezier(.25,.8,.25,1); }
+.cs .thr.busy { stroke: var(--data); filter: drop-shadow(0 0 2px var(--data)); } .cs .thr.idle { stroke: var(--data-mid); }
+.cs .avg { fill: var(--data); opacity: .9; transition: width .8s cubic-bezier(.25,.8,.25,1); }
+.cs .avgtrack { fill: var(--data-dim); }
+.cs .rated { stroke: var(--frame); stroke-width: 1.5; stroke-dasharray: 3 3; } .cs .rl { fill: var(--frame); font: 9px var(--f-label); letter-spacing: .14em; text-anchor: end; }
+.cs .mx { fill: none; stroke: var(--frame); stroke-width: 1.5; transition: transform .8s; }
+
+.notes { margin-top: 34px; font-size: 11.5px; color: var(--text-dim); max-width: 900px; border-top: 1px solid var(--frame-dim); padding-top: 12px; }
+.notes b { color: var(--text); font-weight: 400; }
+#err { display: none; position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 99; padding: 10px; background: #000; border: 1px solid var(--critical); color: var(--critical); font-size: 12px; }
+@media (max-width: 700px) { .top { position: relative; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand-name">HWDASH</div><div class="brand-sub">BRIDGE · GAUGE ALTERNATIVES · SIMULATED DATA</div></div>
+  <div class="ctl" role="group" aria-label="Unit"><span class="k">UNIT</span>
+    <button class="btn" data-fx="thinkpad">AMD LAPTOP</button>
+    <button class="btn" data-fx="desktop">INTEL DESKTOP</button>
+    <button class="btn" data-fx="vm">VM · NO SENSORS</button></div>
+  <div class="ctl" role="group" aria-label="Load"><span class="k">LOAD</span>
+    <button class="btn" data-ld="idle">IDLE</button>
+    <button class="btn" data-ld="one">1 THREAD</button>
+    <button class="btn" data-ld="all">ALL THREADS</button></div>
+  <button class="btn" id="scheme">SCHEME · ION</button>
+</header>
+
+<main>
+  <section class="sec">
+    <h2>Temperature</h2>
+    <div class="verdict"><b>GAUGE FIT · <em>POOR</em></b>
+      A dial suits a rate that swings freely, like speed or RPM. Temperature is a level that creeps toward a hard limit. The two questions are: how far is it from the limit, and which way is it moving? The current dial answers neither. Its 20 °C floor is arbitrary, and its 75/85/97 bands are fixed, so it ignores the chip's own limits.</div>
+    <div class="opts">
+      <div class="opt cur"><h3>NOW · DIAL</h3><p class="why">For comparison: the current CORE TEMP dial.</p><div id="d-temp"></div></div>
+      <div class="opt"><h3>A · HEADROOM RAIL</h3><p class="why">The headline is the distance to the limit. The rail ends at the chip's real limit. A trend shows the rate of change and when the warning point arrives.</p>
+        <div id="hr">
+          <div class="hr-head">
+            <div><span class="k">HEADROOM</span><b class="hr-big" data-r="big"></b></div>
+            <div class="hr-s"><span class="k">NOW</span><b data-r="now"></b></div>
+            <div class="hr-s"><span class="k">TREND · 60 s</span><b data-r="trend"></b></div>
+          </div>
+          <div class="rail" data-r="rail"><div class="rail-track"><div class="rail-grad" data-r="grad"></div><div class="rail-mask" data-r="mask"></div><div class="rail-segs"></div></div>
+            <div class="rail-wall"></div><i class="rail-range" data-r="range"></i><i class="rail-pk" data-r="pk"></i><i class="rail-now" data-r="nowm"></i></div>
+          <div class="axis" data-r="axis"></div>
+          <div class="foot" data-r="foot"></div>
+        </div></div>
+      <div class="opt"><h3>B · HEAT STRIPES</h3><p class="why">The history window as one stripe per 2 s sample. All stripes use one colour scale, and the colour turns to the alert colours at the chip's alert points. A spike, a slow creep and a cool-down each have their own shape.</p>
+        <div id="st">
+          <div class="stripes-row"><svg class="stripes" data-r="svg" viewBox="0 0 180 40" preserveAspectRatio="none" role="img"></svg>
+            <div class="st-now"><b data-r="v"></b><span data-r="tag"></span></div></div>
+          <div class="st-axis"><span data-r="span"></span><span>NOW</span></div>
+          <div class="legend"><div class="lg" data-r="lg"></div><div class="axis" data-r="lgaxis"></div></div>
+        </div></div>
+      <div class="opt wide"><h3>C · THERMAL ARRAY</h3><p class="why">Every sensor is a tile, grouped by chip. Each tile is coloured against its own sensor's limit, so a 60 °C SSD can glow hotter than a 75 °C CPU. A glow marks the sensor closest to its limit. This could replace the THERMAL bar list.</p>
+        <div class="ta" id="ta"></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Busy</h2>
+    <div class="verdict"><b>GAUGE FIT · <em>WEAK</em></b>
+      Busy % is a share of capacity, not a speed. A needle also hides how the work is spread: 7% can be one thread flat out (a single-thread bottleneck) or every thread idling. Use the LOAD buttons to compare the two.</div>
+    <div class="opts">
+      <div class="opt cur"><h3>NOW · DIAL</h3><p class="why">For comparison: the current BUSY dial.</p><div id="d-busy"></div></div>
+      <div class="opt"><h3>A · LOAD PROFILE</h3><p class="why">One column per hardware thread, busiest first. A single cliff means one thread is the bottleneck. A flat block means the work is spread evenly.</p>
+        <div id="pf"><div class="prof-head"><div><span class="k">TOTAL</span><span class="big" data-r="tot"></span></div>
+          <div><span class="k">BUSIEST THREAD</span><b data-r="top"></b></div><div><span class="k">WORK</span><b data-r="work"></b></div></div>
+          <div class="prof" data-r="cols"></div><div class="prof-axis"><span>BUSIEST</span><span data-r="n"></span></div></div></div>
+      <div class="opt"><h3>B · THREAD RING</h3><p class="why">One wedge per thread, in thread order, filled outward by its busy share. A ring is a whole, so it suits a share of capacity. The hollow mark is the peak total in the history window.</p><div class="ring" id="rg"></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Clock</h2>
+    <div class="verdict"><b>GAUGE FIT · <em>GOOD</em></b>
+      A clock is a frequency, and a tachometer is a frequency dial, so this one earns its place. But one needle shows only the average, while every core runs at its own clock. The clock lanes already show each thread, so the dial could become a spread instead.</div>
+    <div class="opts">
+      <div class="opt cur"><h3>NOW · DIAL</h3><p class="why">For comparison: the current CLOCK dial.</p><div id="d-clock"></div></div>
+      <div class="opt"><h3>A · CLOCK SPREAD</h3><p class="why">One tick per thread at its own clock; bright ticks are busy threads. The bar is the average, and the dashed line is the rated maximum. Boost behaviour shows at a glance.</p>
+        <div class="cs" id="cs"><div class="prof-head"><div><span class="k">AVERAGE</span><span class="big" data-r="avg"></span></div>
+          <div><span class="k">SPREAD</span><b data-r="spread"></b></div></div><svg viewBox="0 -14 320 90" data-r="svg"></svg><div class="foot" data-r="foot"></div></div></div>
+    </div>
+  </section>
+
+  <div class="notes">
+    <b>All three units are simulated</b> and are shaped like real reporter output. Every option reads only fields the reporter already sends, except the GPU: the server keeps no GPU temperature history, so heat stripes for the GPU would need one more history field. The VM unit shows each option with no sensors: it says NO SIGNAL and never shows zero. The heat colours come from the scheme's own data colour, then pass through white into the shared alert colours at the same thresholds the alarms use, so a colour never means "hot" without the alert text.
+  </div>
+</main>
+<div id="err"></div>
+
+<script>
+"use strict";
+window.onerror = (m, s, l) => { const e = document.getElementById("err"); e.style.display = "block"; e.textContent = "Error: " + m + " (line " + l + ")"; };
+const $ = (s, el = document) => el.querySelector(s);
+const R = (root) => { const r = {}; root.querySelectorAll("[data-r]").forEach(e => r[e.dataset.r] = e); return r; };
+const SVGNS = "http://www.w3.org/2000/svg";
+function S(tag, a = {}) { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; }
+function setText(el, t) { t = String(t); if (el.textContent !== t) el.textContent = t; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtNum = (v, d = 0) => v == null || isNaN(v) ? "–" : Number(v).toFixed(d);
+const fmtGHz = m => m ? (m / 1000).toFixed(2) : "–";
+const polar = (c, r, deg) => { const a = deg * Math.PI / 180; return [+(c + r * Math.sin(a)).toFixed(2), +(c - r * Math.cos(a)).toFixed(2)]; };
+function arc(c, r, a0, a1) { const [x0, y0] = polar(c, r, a0), [x1, y1] = polar(c, r, a1); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; }
+
+// ---------- severity: same rules as bridge.html
+function sevTemp(t, high, crit) {
+  if (t == null) return "";
+  const c = crit || 100, h = high || Math.min(c - 10, 85);
+  return t >= c - 3 ? "critical" : t >= h ? "serious" : t >= h - 10 ? "warning" : "";
+}
+const rowTag = (sev, temp) => !sev ? "" : sev === "warning" ? "▲ HIGH" : sev === "serious" ? (temp ? "▲ HOT" : "▲ V.HIGH") : "■ CRIT";
+const limits = (high, crit) => { const c = crit || 100; return { c, h: high || Math.min(c - 10, 85), assumed: !crit }; };
+
+// ---------- heat scale: scheme data colours up to the caution point, then the shared alert colours,
+// with the alert colours starting exactly where sevTemp starts calling it an alert.
+const FLOOR = 20;
+function heatStops(high, crit) {
+  const { c, h } = limits(high, crit);
+  const raw = [[FLOOR, "var(--data-dim)"], [h - 34, "var(--data-mid)"], [h - 20, "var(--data)"], [h - 10.05, "var(--energy)"],
+               [h - 10, "var(--warning)"], [h, "var(--serious)"], [c - 3, "var(--critical)"], [Math.max(c, h + 1), "var(--critical)"]];
+  const out = [];
+  for (const s of raw) if (!out.length || s[0] > out[out.length - 1][0]) out.push(s);
+  return out;
+}
+function heat(t, high, crit) {
+  const st = heatStops(high, crit);
+  if (t == null) return "var(--frame-dim)";
+  if (t <= st[0][0]) return st[0][1];
+  for (let i = 1; i < st.length; i++) if (t <= st[i][0]) {
+    const p = (t - st[i - 1][0]) / (st[i][0] - st[i - 1][0]);
+    return `color-mix(in oklab, ${st[i][1]} ${(p * 100).toFixed(0)}%, ${st[i - 1][1]})`;
+  }
+  return st[st.length - 1][1];
+}
+function heatGradient(high, crit, top) {
+  const pos = v => clamp((v - FLOOR) / (top - FLOOR) * 100, 0, 100).toFixed(1);
+  return `linear-gradient(90deg, ${heatStops(high, crit).map(([v, c]) => `${c} ${pos(v)}%`).join(", ")})`;
+}
+function axisMarks(el, marks, top) {
+  el.replaceChildren(...marks.map(([v, txt], i) => {
+    const s = document.createElement("span"); s.style.left = clamp((v - FLOOR) / (top - FLOOR) * 100, 0, 100) + "%";
+    if (i === marks.length - 1 && i) s.className = "end";
+    s.append(document.createElement("i"), txt); return s;
+  }));
+}
+
+// ---------- simulated units, shaped like reporter output
+const FIX = {
+  thinkpad: { threads: 16, coresPhys: 8, rated: 4750, minMhz: 1400, tIdle: 46, tLoad: 94, tOne: 74,
+    sensors: [{ chip: "k10temp", label: "Tctl", cpu: true }, { chip: "amdgpu", label: "edge", off: -5 },
+      { chip: "thinkpad", label: "CPU", off: -1 }, { chip: "thinkpad", label: "GPU", off: -7 },
+      { chip: "nvme", label: "Composite", base: 39, gain: 9, high: 82.8, crit: 84.8 },
+      { chip: "acpitz", label: "temp1", off: -12, crit: 99 }, { chip: "iwlwifi_1", label: "#1", base: 41, gain: 3 }] },
+  desktop: { threads: 8, coresPhys: 8, rated: 4700, minMhz: 800, tIdle: 33, tLoad: 88, tOne: 61,
+    sensors: [{ chip: "coretemp", label: "Package id 0", cpu: true, high: 80, crit: 100 },
+      ...Array.from({ length: 8 }, (_, i) => ({ chip: "coretemp", label: `Core ${i}`, core: i, high: 80, crit: 100 })),
+      { chip: "nvme", label: "Composite", base: 34, gain: 5, high: 79.8, crit: 84.8 },
+      { chip: "nct6798", label: "SYSTIN", base: 30, gain: 3 }, { chip: "nct6798", label: "CPUTIN", base: 35, gain: 16 },
+      { chip: "nct6798", label: "AUXTIN0", base: 29, gain: 2 }] },
+  vm: { threads: 4, coresPhys: 4, rated: null, avgOnly: 2900, sensors: [] },
+};
+const HMAX = 180;
+function newState(fx) {
+  return { u: 5, T: fx.tIdle, busy: Array(fx.threads).fill(0), mhz: Array(fx.threads).fill(fx.minMhz || 0), sv: fx.sensors.map(s => s.base || 0), hot: 0, hist: [], t: Date.now() / 1000 - HMAX * 2 };
+}
+function step(fx, st, load) {
+  const N = fx.threads, rnd = () => Math.random();
+  st.hot = (st.hot + 1) % N;
+  if (load === "all") st.busy = st.busy.map(() => 88 + rnd() * 12);
+  else {
+    st.busy = st.busy.map(() => Math.pow(rnd(), 3) * 18);
+    if (load === "one") st.busy[3] = 96 + rnd() * 4;   // one pinned thread
+  }
+  st.u = st.busy.reduce((a, b) => a + b, 0) / N;
+  const eq = load === "all" ? fx.tLoad : load === "one" ? fx.tOne : fx.tIdle;
+  if (fx.tIdle != null) st.T += (eq - st.T) * 0.06 + (rnd() - .5) * .7;
+  st.mhz = st.busy.map(b => fx.rated ? clamp(fx.minMhz + (fx.rated * .97 - fx.minMhz) * Math.pow(0.08 + 0.92 * b / 100, 0.6) + (rnd() - .5) * 140, fx.minMhz, fx.rated) : fx.avgOnly);
+  fx.sensors.forEach((s, i) => {
+    let v;
+    if (s.cpu) v = st.T;
+    else if (s.core != null) v = st.T + (s.core % 3 - 1) * 1.6 + (st.busy[s.core] - st.u) * 0.08;
+    else if (s.off != null) v = st.T + s.off;
+    else v = st.sv[i] + ((s.base + s.gain * st.u / 100) - st.sv[i]) * 0.05;
+    st.sv[i] = v + (rnd() - .5) * .4;
+  });
+  st.t += 2;
+  st.hist.push([st.t, st.u, 41, fx.tIdle != null ? +st.T.toFixed(1) : null, fx.rated ? st.mhz.reduce((a, b) => a + b, 0) / N : fx.avgOnly]);
+  if (st.hist.length > HMAX) st.hist.shift();
+}
+function snapshot(fx, st) {
+  const perT = fx.rated ? st.mhz.map(Math.round) : undefined;
+  return {
+    cpu: { usage_pct: +st.u.toFixed(1), per_core_pct: st.busy.map(b => +b.toFixed(1)), cores_logical: fx.threads, cores_physical: fx.coresPhys,
+           freq_mhz_avg: fx.rated ? Math.round(st.mhz.reduce((a, b) => a + b, 0) / fx.threads) : fx.avgOnly,
+           freq_mhz_max_core: fx.rated ? Math.round(Math.max(...st.mhz)) : null, freq_mhz_per_thread: perT, freq_mhz_rated_max: fx.rated },
+    cpu_temp_c: fx.tIdle != null ? +st.T.toFixed(1) : null,
+    temps: fx.sensors.map((s, i) => ({ chip: s.chip, label: s.label, c: +st.sv[i].toFixed(1), high: s.high || null, crit: s.crit || null })),
+    sensor_source: fx.sensors.length ? null : "no hwmon sensors in this VM",
+  };
+}
+const states = {};
+for (const k in FIX) {
+  states[k] = newState(FIX[k]);
+  // prefill the history window: idle, a burst of all-thread work, then a cool-down
+  for (let i = 0; i < HMAX; i++) step(FIX[k], states[k], i > 70 && i < 120 ? "all" : i > 140 && i < 155 ? "one" : "idle");
+}
+
+// ---------- current dial (same as bridge.html makeDial)
+const TEMP_ZONES = [{ from: 75, to: 85, sev: "warning" }, { from: 85, to: 97, sev: "serious" }, { from: 97, to: 100, sev: "critical" }];
+function makeDial(o) {
+  const { title, min, max, majors, minor, unit, fmt, zones = [], segs = 40, tickFmt = v => String(v) } = o;
+  const C = 110, A0 = -120, A1 = 120;
+  const ang = v => A0 + (A1 - A0) * clamp((v - min) / (max - min), 0, 1);
+  const zoneOf = v => { let z = ""; for (const zz of zones) if (v >= zz.from) z = zz.sev; return z; };
+  const el = document.createElement("div"); el.className = "dial";
+  const svg = S("svg", { viewBox: "0 0 220 196" });
+  svg.append(S("path", { d: arc(C, 106, A0 - 3, A1 + 3), class: "bezel" }), S("path", { d: arc(C, 101, A0, A1), class: "bezel thin" }), S("circle", { cx: C, cy: C, r: 40, class: "disc" }));
+  zones.forEach(z => svg.append(S("path", { d: arc(C, 72, ang(z.from), ang(z.to)), class: "band " + z.sev })));
+  for (let i = 0; ; i++) {
+    const v = +(min + i * minor).toFixed(6); if (v > max + 1e-9) break;
+    const major = majors.some(m => Math.abs(m - v) < 1e-6), a = ang(v);
+    const [x0, y0] = polar(C, major ? 59 : 63, a), [x1, y1] = polar(C, 68, a);
+    svg.append(S("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: major ? "tick major" : "tick" }));
+    if (major) { const [lx, ly] = polar(C, 49, a); const t = S("text", { x: lx, y: ly, class: "tl" }); t.textContent = tickFmt(v); svg.append(t); }
+  }
+  const segG = S("g", { class: "segs" }), segEls = [];
+  for (let i = 0; i < segs; i++) {
+    const f = (i + .5) / segs, v = min + (max - min) * f, a = A0 + (A1 - A0) * f;
+    const [x0, y0] = polar(C, 77, a), [x1, y1] = polar(C, 92, a), z = zoneOf(v);
+    const l = S("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: "seg" + (z ? " z-" + z : "") }); l._v = v; segG.append(l); segEls.push(l);
+  }
+  svg.append(segG);
+  const pk = S("g", { class: "pk" }); pk.append(S("path", { d: "M110 15 L104.5 5 L115.5 5 Z" }));
+  const ptr = S("g", { class: "ptr" }); ptr.append(S("path", { d: "M110 16 L104 5 L116 5 Z" }));
+  svg.append(pk, ptr);
+  const val = S("text", { x: C, y: 120, class: "val" }), vNum = S("tspan"), vUnit = S("tspan", { class: "u", dx: "2" }); val.append(vNum, vUnit);
+  const sub = S("text", { x: C, y: 154, class: "sub" }), ttl = S("text", { x: C, y: 184, class: "ttl" }); ttl.textContent = title;
+  svg.append(val, sub, ttl); el.append(svg);
+  ptr.style.transform = `rotate(${A0}deg)`;
+  return { el, set(v, { sub: subTxt = "", sev = "", peak = null } = {}) {
+    const has = v != null && !isNaN(v);
+    el.classList.toggle("ns", !has); if (has && sev) el.dataset.sev = sev; else delete el.dataset.sev;
+    ptr.style.transform = `rotate(${has ? ang(v) : A0}deg)`;
+    for (const s of segEls) s.classList.toggle("on", has && s._v <= v);
+    setText(vNum, has ? fmt(v) : "NO SIGNAL"); setText(vUnit, has ? unit : ""); setText(sub, subTxt);
+    pk.style.visibility = peak != null ? "visible" : "hidden"; if (peak != null) pk.style.transform = `rotate(${ang(peak)}deg)`;
+  } };
+}
+const dTemp = makeDial({ title: "CORE TEMP", min: 20, max: 100, majors: [20, 40, 60, 80, 100], minor: 5, unit: "°C", fmt: v => fmtNum(v, 1), zones: TEMP_ZONES });
+const dBusy = makeDial({ title: "BUSY", min: 0, max: 100, majors: [0, 25, 50, 75, 100], minor: 5, unit: "%", fmt: v => fmtNum(v, v < 10 ? 1 : 0) });
+$("#d-temp").append(dTemp.el); $("#d-busy").append(dBusy.el);
+let dClock = null, dClockMax = null;
+function peakOf(hist, idx) { let p = null; for (const pt of hist) if (pt[idx] != null && (p == null || pt[idx] > p)) p = pt[idx]; return p; }
+function lowOf(hist, idx) { let p = null; for (const pt of hist) if (pt[idx] != null && (p == null || pt[idx] < p)) p = pt[idx]; return p; }
+// °C per minute from a least-squares line through the last 60 s of samples
+function slopePerMin(hist, idx) {
+  const pts = hist.filter(p => p[idx] != null).slice(-30);
+  if (pts.length < 6) return null;
+  const n = pts.length, mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[idx], 0) / n;
+  let num = 0, den = 0; for (const p of pts) { num += (p[0] - mx) * (p[idx] - my); den += (p[0] - mx) ** 2; }
+  return den ? num / den * 60 : null;
+}
+const cpuSensor = s => (s.temps || []).find(t => /tctl|tdie|package/i.test(t.label)) || {};
+
+// ---------- A: headroom rail
+const hr = R($("#hr"));
+function updHeadroom(s, hist) {
+  const T = s.cpu_temp_c, cs = cpuSensor(s), L = limits(cs.high, cs.crit), sev = sevTemp(T, cs.high, cs.crit);
+  const has = T != null, top = L.c;
+  $("#hr").dataset.sev = sev; if (!sev) delete $("#hr").dataset.sev;
+  hr.rail.style.opacity = has ? 1 : .35; hr.axis.style.opacity = has ? 1 : .35;
+  hr.grad.style.background = heatGradient(cs.high, cs.crit, top);
+  const pos = v => clamp((v - FLOOR) / (top - FLOOR) * 100, 0, 100);
+  if (!has) {
+    hr.big.className = "hr-big nosig"; setText(hr.big, "NO SIGNAL"); delete hr.trend.dataset.dir; setText(hr.now, "–"); setText(hr.trend, "–");
+    hr.mask.style.left = "0%"; hr.nowm.style.display = hr.pk.style.display = hr.range.style.display = "none";
+    setText(hr.foot, s.sensor_source ? `◌ ${s.sensor_source.toUpperCase()}` : "◌ NO CPU SENSOR");
+  } else {
+    hr.big.className = "hr-big";
+    hr.big.replaceChildren(fmtNum(L.c - T, 1), Object.assign(document.createElement("small"), { textContent: "°C" }));
+    setText(hr.now, `${fmtNum(T, 1)} °C${sev ? "  " + rowTag(sev, true) : ""}`);
+    const sl = slopePerMin(hist, 3);
+    const dir = sl == null ? "" : sl > 0.6 ? "up" : sl < -0.6 ? "down" : "flat";
+    hr.trend.dataset.dir = dir;
+    setText(hr.trend, sl == null ? "–" : dir === "flat" ? "→ STEADY" : `${dir === "up" ? "↑ +" : "↓ −"}${fmtNum(Math.abs(sl), 1)} °C/MIN`);
+    hr.mask.style.left = pos(T) + "%";
+    hr.nowm.style.display = hr.pk.style.display = hr.range.style.display = "";
+    hr.nowm.style.left = pos(T) + "%";
+    const pk = peakOf(hist, 3), lo = lowOf(hist, 3);
+    hr.pk.style.left = pos(pk) + "%"; hr.pk.title = `Peak ${pk} °C in the window`;
+    hr.range.style.left = pos(lo) + "%"; hr.range.style.width = (pos(pk) - pos(lo)) + "%";
+    const foot = [];
+    if (dir === "up" && T < L.h) { const eta = (L.h - T) / sl; if (eta < 20) foot.push(["AT THIS RATE ", `${L.h} °C IN ${eta < 1 ? "<1" : "~" + Math.round(eta)} MIN`]); }
+    foot.push([`${foot.length ? " · " : ""}RANGE ${fmtNum(lo, 0)}–${fmtNum(pk, 0)} °C IN 6 MIN · LIMIT ${L.c} °C ${L.assumed ? "(ASSUMED: SENSOR GIVES NONE)" : `(${cs.chip.toUpperCase()} CRIT)`}`]);
+    hr.foot.replaceChildren(...foot.flatMap(([a, b]) => b ? [a, Object.assign(document.createElement("b"), { textContent: b })] : [a]));
+  }
+  axisMarks(hr.axis, [[FLOOR, `${FLOOR}`], [L.h - 10, `${L.h - 10}`], [L.h, `${L.h}`], [top, `${top} °C`]], top);
+}
+
+// ---------- B: heat stripes
+const st = R($("#st"));
+const stripeRects = Array.from({ length: HMAX }, (_, i) => { const r = S("rect", { x: i, y: 0, width: 1.04, height: 40 }); st.svg.append(r); return r; });
+function updStripes(s, hist) {
+  const cs = cpuSensor(s), L = limits(cs.high, cs.crit), T = s.cpu_temp_c, sev = sevTemp(T, cs.high, cs.crit);
+  const off = HMAX - hist.length;
+  stripeRects.forEach((r, i) => { const p = hist[i - off], v = p ? p[3] : null; r.style.fill = v == null ? "transparent" : heat(v, cs.high, cs.crit); });
+  st.svg.setAttribute("aria-label", "CPU temperature history as heat stripes");
+  const box = $("#st"); if (sev) box.dataset.sev = sev; else delete box.dataset.sev;
+  if (T == null) { st.v.className = "nosig"; setText(st.v, "NO SIGNAL"); setText(st.tag, ""); }
+  else { st.v.className = ""; st.v.replaceChildren(fmtNum(T, 1), Object.assign(document.createElement("small"), { textContent: " °C" })); setText(st.tag, sev ? rowTag(sev, true) : ""); }
+  const span = hist.length > 1 ? Math.round((hist[hist.length - 1][0] - hist[0][0]) / 60) : 0;
+  setText(st.span, `${span} MIN AGO`);
+  st.lg.style.background = heatGradient(cs.high, cs.crit, L.c);
+  axisMarks(st.lgaxis, [[FLOOR, `${FLOOR}`], [L.h - 10, `${L.h - 10}`], [L.h, `${L.h}`], [L.c, `${L.c} °C`]], L.c);
+}
+
+// ---------- C: thermal array
+function updArray(s) {
+  const ta = $("#ta"), temps = s.temps || [];
+  if (!temps.length) { ta.replaceChildren(Object.assign(document.createElement("div"), { className: "foot", textContent: `◌ NO SIGNAL · ${(s.sensor_source || "no thermal sensors reported").toUpperCase()}` })); return; }
+  const frac = t => { const L = limits(t.high, t.crit); return (t.c - FLOOR) / (L.c - FLOOR); };
+  let hot = temps[0]; for (const t of temps) if (frac(t) > frac(hot)) hot = t;
+  const groups = []; const byChip = new Map();
+  temps.forEach(t => { if (!byChip.has(t.chip)) { byChip.set(t.chip, []); groups.push(t.chip); } byChip.get(t.chip).push(t); });
+  const key = groups.join("|") + temps.length;
+  if (ta._key !== key) {
+    ta._key = key;
+    ta.replaceChildren(...groups.map(chip => {
+      const g = document.createElement("div"), h = document.createElement("div"), tiles = document.createElement("div");
+      h.className = "ta-chip"; h.textContent = chip.toUpperCase(); tiles.className = "tiles";
+      byChip.get(chip).forEach(() => tiles.insertAdjacentHTML("beforeend", `<div class="tile"><span class="tl"></span><b class="tv"></b><span class="tt"></span><i class="tbar"></i></div>`));
+      g.append(h, tiles); return g;
+    }));
+  }
+  groups.forEach((chip, gi) => byChip.get(chip).forEach((t, i) => {
+    const el = ta.children[gi].lastChild.children[i], L = limits(t.high, t.crit), sev = sevTemp(t.c, t.high, t.crit);
+    el.style.setProperty("--heat", heat(t.c, t.high, t.crit));
+    if (sev) el.dataset.sev = sev; else delete el.dataset.sev;
+    el.classList.toggle("hottest", t === hot);
+    setText(el.children[0], t.label);
+    el.children[1].replaceChildren(fmtNum(t.c, 1), Object.assign(document.createElement("small"), { textContent: "°C" }));
+    setText(el.children[2], sev ? rowTag(sev, true) : `${fmtNum(L.c - t.c, 0)}° TO ${L.c}${L.assumed ? "*" : ""}`);
+    el.children[3].style.width = clamp(frac(t) * 100, 2, 100) + "%";
+    el.title = `${t.chip} ${t.label}: ${t.c} °C · limit ${L.c} °C${L.assumed ? " (assumed: the sensor reports none)" : ""}`;
+  }));
+}
+
+// ---------- busy: load profile
+const pf = R($("#pf"));
+function updProfile(s) {
+  const b = (s.cpu.per_core_pct || []).slice().sort((x, y) => y - x), N = b.length;
+  if (pf.cols.children.length !== N) pf.cols.replaceChildren(...b.map(() => { const sp = document.createElement("span"); sp.append(document.createElement("i")); return sp; }));
+  b.forEach((v, i) => pf.cols.children[i].firstChild.style.height = clamp(v, 0, 100) + "%");
+  pf.tot.replaceChildren(fmtNum(s.cpu.usage_pct, s.cpu.usage_pct < 10 ? 1 : 0), Object.assign(document.createElement("small"), { textContent: "%" }));
+  setText(pf.top, `${fmtNum(b[0], 0)}%`);
+  setText(pf.work, `${fmtNum(b.reduce((a, x) => a + x, 0) / 100, 1)} OF ${N} THREADS`);
+  setText(pf.n, `${N} THREADS`);
+}
+
+// ---------- busy: thread ring
+const RG = { C: 110, r0: 64, r1: 97 };
+const ringSvg = S("svg", { viewBox: "-4 -6 228 254", role: "img" });
+const ringG = S("g"), ringPk = S("path", { class: "pk", d: "M110 10 L104.5 0 L115.5 0 Z" });
+ringPk.style.transformBox = "view-box"; ringPk.style.transformOrigin = "110px 110px"; ringPk.style.transition = "transform 1s";
+const ringT = S("text", { x: 110, y: 240, class: "ttl" });
+const ringV = S("text", { x: 110, y: 117, class: "rv" }), ringVn = S("tspan"), ringVu = S("tspan", { class: "u", dx: 2 }); ringV.append(ringVn, ringVu); ringVu.textContent = "%";
+const ringS = S("text", { x: 110, y: 142, class: "rs" });
+ringSvg.append(ringG, ringPk, ringV, ringS, ringT); $("#rg").append(ringSvg);
+function wedge(a0, a1, r0, r1) {
+  const C = RG.C, [x0, y0] = polar(C, r1, a0), [x1, y1] = polar(C, r1, a1), [x2, y2] = polar(C, r0, a1), [x3, y3] = polar(C, r0, a0);
+  return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`;
+}
+function updRing(s, hist) {
+  const b = s.cpu.per_core_pct || [], N = b.length, gap = N > 24 ? 1 : 2.2, span = 360 / N;
+  if (ringG._n !== N) {
+    ringG._n = N; ringG.replaceChildren();
+    for (let i = 0; i < N; i++) { const a0 = i * span + gap / 2, a1 = (i + 1) * span - gap / 2;
+      ringG.append(S("path", { d: wedge(a0, a1, RG.r0, RG.r1), class: "wd" }), S("path", { class: "wl" })); }
+  }
+  b.forEach((v, i) => { const a0 = i * span + gap / 2, a1 = (i + 1) * span - gap / 2, f = clamp(v, 0, 100) / 100;
+    ringG.children[i * 2 + 1].setAttribute("d", f > 0.005 ? wedge(a0, a1, RG.r0, RG.r0 + (RG.r1 - RG.r0) * f) : ""); });
+  const u = s.cpu.usage_pct, pk = peakOf(hist, 1);
+  setText(ringVn, fmtNum(u, u < 10 ? 1 : 0));
+  setText(ringS, pk != null ? `PEAK ${fmtNum(pk, 0)}%` : "");
+  setText(ringT, `BUSY · ${N} THREADS`);
+  // peak total: a hollow marker outside the rim, at that share of the full circle
+  ringPk.style.visibility = pk != null ? "visible" : "hidden";
+  if (pk != null) ringPk.style.transform = `rotate(${(360 * pk / 100).toFixed(1)}deg)`;
+  ringSvg.setAttribute("aria-label", `Busy ${fmtNum(u, 0)}% across ${N} threads`);
+}
+
+// ---------- clock spread
+const cs = R($("#cs"));
+function updSpread(s) {
+  const c = s.cpu, perT = c.freq_mhz_per_thread, busy = c.per_core_pct || [];
+  const top = c.freq_mhz_rated_max ? Math.ceil(c.freq_mhz_rated_max / 500) / 2 : Math.max(1, Math.ceil((c.freq_mhz_avg || 1000) / 500) / 2 + 0.5);
+  const X = g => 8 + clamp(g / top, 0, 1) * 304;
+  if (cs.svg._top !== top || cs.svg._n !== (perT ? perT.length : 0)) {
+    cs.svg._top = top; cs.svg._n = perT ? perT.length : 0; cs.svg.replaceChildren();
+    cs.svg.append(S("rect", { x: 8, y: 50, width: 304, height: 7, class: "avgtrack" }), S("rect", { x: 8, y: 50, width: 0, height: 7, class: "avg" }));
+    cs.svg.append(S("line", { x1: 8, x2: 312, y1: 44, y2: 44, class: "base" }));
+    for (let g = 0; g <= top + 1e-9; g += top > 6 ? 1 : 0.5) {
+      const major = Math.abs(g - Math.round(g)) < 1e-9;
+      cs.svg.append(S("line", { x1: X(g), x2: X(g), y1: 60, y2: major ? 65 : 63, class: "gt" }));
+      if (major) { const t = S("text", { x: X(g), y: 74, class: "gl" }); t.textContent = g + (g === Math.floor(top) ? " GHz" : ""); cs.svg.append(t); }
+    }
+    if (c.freq_mhz_rated_max) {
+      const rx = X(c.freq_mhz_rated_max / 1000);
+      cs.svg.append(S("line", { x1: rx, x2: rx, y1: -10, y2: 58, class: "rated" }));
+      const t = S("text", { x: rx - 4, y: -5, class: "rl" }); t.textContent = "RATED"; cs.svg.append(t);
+    }
+    const g = S("g", { class: "ths" }); cs.svg.append(g);
+    (perT || []).forEach(() => g.append(S("line", { x1: 0, x2: 0, y1: 14, y2: 44, class: "thr idle" })));
+    const mx = S("path", { d: "M0 12 L-5 3 L5 3 Z", class: "mx" }); cs.svg.append(mx);
+  }
+  cs.svg.querySelector(".avg").setAttribute("width", X((c.freq_mhz_avg || 0) / 1000) - 8);
+  const lines = cs.svg.querySelector(".ths").children;
+  (perT || []).forEach((m, i) => { lines[i].style.transform = `translateX(${X(m / 1000)}px)`; lines[i].setAttribute("class", "thr " + (busy[i] >= 50 ? "busy" : "idle")); });
+  const mx = cs.svg.querySelector(".mx");
+  mx.style.display = c.freq_mhz_max_core ? "" : "none";
+  if (c.freq_mhz_max_core) mx.style.transform = `translateX(${X(c.freq_mhz_max_core / 1000)}px)`;
+  cs.avg.replaceChildren(fmtGHz(c.freq_mhz_avg), Object.assign(document.createElement("small"), { textContent: "GHz" }));
+  cs.avg.className = "big";
+  if (perT) { const lo = Math.min(...perT), hi = Math.max(...perT); setText(cs.spread, `${fmtGHz(lo)} – ${fmtGHz(hi)} GHz`); }
+  else setText(cs.spread, "–");
+  setText(cs.foot, perT ? `${busy.filter(b => b >= 50).length} OF ${perT.length} THREADS BUSY · ▼ FASTEST ${fmtGHz(c.freq_mhz_max_core)} GHz${c.freq_mhz_rated_max ? ` · RATED ${fmtGHz(c.freq_mhz_rated_max)}` : ""}`
+    : "◌ AVERAGE ONLY: NO PER-THREAD CLOCK · SCALE AUTO: NO RATED MAX REPORTED");
+}
+
+// ---------- current dials
+function updDials(s, hist) {
+  const T = s.cpu_temp_c, tsev = sevTemp(T), pt = peakOf(hist, 3);
+  dTemp.set(T, { sev: tsev, peak: T != null ? pt : null, sub: T == null ? "NO CPU SENSOR" : [tsev ? rowTag(tsev, true) : "", pt != null ? `PEAK ${fmtNum(pt, 0)} °C` : ""].filter(Boolean).join(" · ") });
+  const pl = peakOf(hist, 1);
+  dBusy.set(s.cpu.usage_pct, { peak: pl, sub: pl != null ? `PEAK ${fmtNum(pl, 0)}%` : "" });
+  const c = s.cpu, cmax = c.freq_mhz_rated_max ? Math.ceil(c.freq_mhz_rated_max / 500) / 2 : Math.max(1, Math.ceil(Math.max(c.freq_mhz_avg || 0, 1000) / 500) / 2);
+  if (cmax !== dClockMax) {
+    dClockMax = cmax; const majors = []; for (let g = 0; g <= cmax + 1e-9; g += cmax > 6 ? 2 : 1) majors.push(g);
+    dClock = makeDial({ title: "CLOCK", min: 0, max: cmax, majors, minor: 0.25, unit: "GHz", fmt: v => v.toFixed(2), tickFmt: v => v.toFixed(0) });
+    $("#d-clock").replaceChildren(dClock.el);
+  }
+  dClock.set(c.freq_mhz_avg ? c.freq_mhz_avg / 1000 : null, { peak: c.freq_mhz_max_core ? c.freq_mhz_max_core / 1000 : null });
+}
+
+// ---------- loop + controls
+let fxKey = "thinkpad", load = "idle";
+function render() {
+  const fx = FIX[fxKey], stt = states[fxKey], s = snapshot(fx, stt), hist = stt.hist;
+  updDials(s, hist); updHeadroom(s, hist); updStripes(s, hist); updArray(s); updProfile(s); updRing(s, hist); updSpread(s);
+}
+function tick() { for (const k in FIX) step(FIX[k], states[k], k === fxKey ? load : "idle"); render(); }
+function press(attr, val) { document.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute("aria-pressed", b.getAttribute(attr) === val)); }
+document.querySelectorAll("[data-fx]").forEach(b => b.onclick = () => { fxKey = b.dataset.fx; press("data-fx", fxKey); render(); });
+document.querySelectorAll("[data-ld]").forEach(b => b.onclick = () => { load = b.dataset.ld; press("data-ld", load); });
+const SCHEMES = ["ion", "phosphor", "graphite"];
+$("#scheme").onclick = () => {
+  const next = SCHEMES[(SCHEMES.indexOf(document.documentElement.dataset.scheme || "ion") + 1) % 3];
+  if (next === "ion") delete document.documentElement.dataset.scheme; else document.documentElement.dataset.scheme = next;
+  setText($("#scheme"), `SCHEME · ${next.toUpperCase()}`);
+};
+press("data-fx", fxKey); press("data-ld", load);
+render();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
