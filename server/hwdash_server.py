@@ -19,7 +19,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-INDEX = HERE / "static" / "index.html"
+STATIC = HERE / "static"
+# Fixed URL -> file map; request paths never touch the filesystem directly.
+PAGES = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/bridge": "bridge.html",        # stylized alternate view, same data
+    "/bridge.html": "bridge.html",
+}
 
 HISTORY_POINTS = 180          # ~6 min at a 2s interval
 OFFLINE_AFTER_S = 10          # also scaled by the reporter's own interval
@@ -91,11 +98,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/index.html"):
+        if path in PAGES:
+            page = STATIC / PAGES[path]
             try:
-                self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+                self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             except OSError:
-                self._json(500, {"error": f"missing {INDEX}"})
+                self._json(500, {"error": f"missing {page}"})
         elif path == "/api/hosts":
             self._json(200, state())
         elif path == "/healthz":

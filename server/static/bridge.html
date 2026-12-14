@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hwdash · Bridge</title>
+<!--
+  Bridge view: a stylized "unit monitor" for the same /api/hosts data as the standard view.
+  The chrome is fiction; the readings are not. Every gauge, digit, bar, trace and fan rotor is
+  driven by a field the reporter sent. A missing field shows "NO SIGNAL", never a zero, and a
+  host that stops reporting freezes with "SIGNAL LOST" instead of animating on.
+  No external fonts or assets: the styling is CSS/SVG over system fonts.
+-->
+<style>
+:root {
+  color-scheme: dark;
+  --void: #07051a;
+  --panel: #0f0b2b;
+  --frame: #b866ff;        /* chrome: violet */
+  --frame-dim: #3d2766;
+  --text: #ece6ff;
+  --text-dim: #9d93c8;
+  --data: #3ee8ff;         /* a nominal reading */
+  --data-dim: #10364a;     /* its unlit track: a dark step of the same hue */
+  --ok: #4dff8a;
+  --warning: #ffd23f;  --warning-dim: #3a3112;
+  --serious: #ff8a1f;  --serious-dim: #3d2410;
+  --critical: #ff2d4a; --critical-dim: #420f1a;
+  --lost: #6d6490;
+  --f-head: "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif", "Hiragino Mincho ProN", "Yu Mincho",
+            "DejaVu Serif", "Times New Roman", serif;
+  --f-label: "DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-num: "Nimbus Sans Narrow", "Arial Narrow", "Roboto Condensed", "DejaVu Sans Condensed",
+           "Liberation Sans Narrow", "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; color: var(--text); font: 13px/1.35 var(--f-label);
+  background:
+    radial-gradient(ellipse at 15% -10%, rgba(184,102,255,.20), transparent 55%),
+    radial-gradient(ellipse at 95% 110%, rgba(62,232,255,.10), transparent 50%),
+    linear-gradient(rgba(184,102,255,.055) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(184,102,255,.055) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--void);
+  background-attachment: fixed;
+  padding-bottom: 40px;
+}
+/* CRT: scanlines, vignette, a slow scan beam. Pure decoration, carries no data. */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,.20) 0 1px, transparent 1px 3px);
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 59;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.55) 100%);
+}
+.beam {
+  position: fixed; left: 0; right: 0; top: -140px; height: 140px; pointer-events: none; z-index: 58;
+  background: linear-gradient(to bottom, transparent, rgba(62,232,255,.045), transparent);
+  animation: beam 11s linear infinite;
+}
+@keyframes beam { to { transform: translateY(calc(100vh + 140px)); } }
+
+/* ---------- top bar */
+.top {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px 28px; flex-wrap: wrap;
+  padding: 10px 20px 12px; background: linear-gradient(180deg, rgba(15,11,43,.97), rgba(15,11,43,.90));
+  border-bottom: 1px solid var(--frame-dim);
+}
+.top::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 3px;
+  background: linear-gradient(90deg, var(--frame) 0 14%, transparent 14% 15%, var(--frame) 15% 17%, transparent 17% 18%, var(--frame-dim) 18% 100%);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.emblem { width: 40px; height: 40px; flex: none; }
+.emblem polygon { fill: none; stroke: var(--frame); stroke-width: 3; }
+.emblem path { fill: var(--frame); }
+.brand-name { font: 900 28px/1 var(--f-head); letter-spacing: .06em; }
+.brand-sub { font-size: 10px; letter-spacing: .32em; color: var(--text-dim); margin-top: 3px; }
+.brand-sub .ja { font-family: var(--f-head); letter-spacing: .12em; color: var(--frame); margin-right: 8px; }
+.top-stats { display: flex; gap: 10px 26px; flex-wrap: wrap; flex: 1; }
+.ts .k { display: block; font-size: 9px; letter-spacing: .26em; color: var(--text-dim); }
+.ts b { font: 700 21px/1.1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--data); text-shadow: 0 0 10px rgba(62,232,255,.45); }
+.ts b[data-level="warning"] { color: var(--warning); text-shadow: none; }
+.ts b[data-level="serious"] { color: var(--serious); text-shadow: none; }
+.ts b[data-level="critical"] { color: var(--critical); text-shadow: none; }
+.ts b[data-level="lost"] { color: var(--lost); text-shadow: none; }
+.ts b.ok { color: var(--ok); text-shadow: 0 0 10px rgba(77,255,138,.4); }
+.btn {
+  font: 700 11px/1 var(--f-label); letter-spacing: .2em; color: var(--text); text-decoration: none; cursor: pointer;
+  background: transparent; border: 1px solid var(--frame); padding: 9px 14px;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.btn:hover, .btn:focus-visible { background: var(--frame); color: var(--void); outline: none; }
+.btn.small { padding: 6px 10px; font-size: 10px; }
+
+.alarm {
+  position: sticky; top: 70px; z-index: 19; margin: 12px 20px 0; padding: 10px 16px;
+  font: 700 13px/1.3 var(--f-label); letter-spacing: .18em; color: #fff;
+  background: repeating-linear-gradient(-45deg, var(--critical) 0 14px, #2a0711 14px 28px);
+}
+.alarm span { background: rgba(7,5,26,.85); padding: 3px 8px; }
+.empty { margin: 60px 20px; text-align: center; color: var(--text-dim); letter-spacing: .2em; }
+.empty b { display: block; font: 900 34px var(--f-head); color: var(--frame); letter-spacing: .1em; margin-bottom: 16px; }
+.empty code { color: var(--data); letter-spacing: 0; }
+
+/* ---------- units */
+.units { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 24px; padding: 22px 20px; align-items: start; }
+.unit {
+  --lv: var(--ok); --lv-dim: rgba(77,255,138,.12);
+  position: relative; container-type: inline-size; min-width: 0; padding: 14px 16px 18px;
+  background: linear-gradient(180deg, rgba(20,15,56,.94), rgba(9,7,28,.94));
+  border: 1px solid var(--frame-dim);
+  animation: materialize .7s ease-out;
+}
+@keyframes materialize { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.unit::before, .unit::after { content: ""; position: absolute; width: 30px; height: 30px; pointer-events: none; }
+.unit::before { top: -2px; left: -2px; border-top: 3px solid var(--lv); border-left: 3px solid var(--lv); }
+.unit::after { bottom: -2px; right: -2px; border-bottom: 3px solid var(--lv); border-right: 3px solid var(--lv); }
+.unit[data-level="warning"]  { --lv: var(--warning);  --lv-dim: rgba(255,210,63,.12); border-color: var(--warning-dim); }
+.unit[data-level="serious"]  { --lv: var(--serious);  --lv-dim: rgba(255,138,31,.14); border-color: var(--serious-dim); box-shadow: 0 0 24px rgba(255,138,31,.18); }
+.unit[data-level="critical"] { --lv: var(--critical); --lv-dim: rgba(255,45,74,.16); border-color: var(--critical); box-shadow: 0 0 30px rgba(255,45,74,.30); }
+.unit[data-level="lost"]     { --lv: var(--lost);     --lv-dim: rgba(109,100,144,.16); }
+
+.u-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.u-tag {
+  writing-mode: vertical-rl; display: flex; gap: 6px; padding: 8px 4px; background: var(--frame); color: var(--void);
+  font: 700 10px/1 var(--f-label); letter-spacing: .3em; align-self: stretch;
+}
+.u-tag .ja { font-family: var(--f-head); letter-spacing: .1em; }
+.u-id { min-width: 0; }
+.u-name { margin: 0; overflow: hidden; }
+.u-name span {
+  display: block; width: 125%; transform: scaleX(.8); transform-origin: left;
+  font: 900 clamp(30px, 8cqi, 50px)/1 var(--f-head); text-transform: uppercase; letter-spacing: .02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 18px rgba(184,102,255,.45);
+}
+.u-meta { font-size: 10.5px; letter-spacing: .08em; color: var(--text-dim); margin-top: 4px; overflow-wrap: anywhere; }
+.u-time { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text); }
+.u-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+@container (max-width: 470px) {
+  .u-head { grid-template-columns: auto minmax(0, 1fr); }
+  .u-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; white-space: nowrap;
+  font: 700 12px/1 var(--f-label); letter-spacing: .16em; color: var(--void); background: var(--lv);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.chip .ja { font: 900 13px/1 var(--f-head); letter-spacing: .06em; }
+.unit[data-level="critical"] .chip, .unit[data-level="lost"] .chip {
+  color: #fff; background: repeating-linear-gradient(-45deg, var(--lv) 0 9px, #170b22 9px 18px);
+  background-size: 25.46px 25.46px; animation: stripes 1.2s linear infinite;
+}
+.unit[data-level="critical"] .chip b, .unit[data-level="critical"] .chip .ja,
+.unit[data-level="lost"] .chip b, .unit[data-level="lost"] .chip .ja { background: rgba(7,5,26,.85); padding: 2px 4px; }
+.unit[data-level="lost"] .chip { animation: none; }
+@keyframes stripes { to { background-position: 25.46px 0; } }
+.u-reason {
+  margin: 12px 0 2px; padding: 7px 10px; border-left: 3px solid var(--lv); background: var(--lv-dim);
+  font-size: 11px; letter-spacing: .1em; white-space: pre-wrap;
+}
+.u-body { transition: filter .6s, opacity .6s; }
+.unit.lost .u-body, body.frozen .u-body { filter: grayscale(1) brightness(.75); opacity: .6; }
+body.frozen .chip, body.frozen .u-reason { opacity: .55; }
+body.frozen .u-time [data-r="sync"] { color: var(--critical); }
+body.frozen .ticker-track { color: var(--critical); }
+.lost-banner {
+  display: none; position: absolute; left: -6px; right: -6px; top: 150px; z-index: 3; pointer-events: none;
+  transform: rotate(-4deg); padding: 10px; justify-content: center; align-items: center; gap: 18px;
+  background: repeating-linear-gradient(-45deg, rgba(109,100,144,.92) 0 16px, rgba(23,11,34,.92) 16px 32px);
+  border-top: 2px solid var(--lost); border-bottom: 2px solid var(--lost);
+}
+.lost-banner b, .lost-banner span { background: rgba(7,5,26,.9); padding: 4px 10px; }
+.lost-banner b { font: 900 26px/1 var(--f-head); letter-spacing: .1em; }
+.lost-banner span { font: 700 16px/1 var(--f-label); letter-spacing: .35em; }
+.unit.lost .lost-banner { display: flex; }
+
+/* ---------- modules */
+.mod { margin-top: 16px; min-width: 0; }
+.mod h3 {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px;
+  font: 700 11px/1.2 var(--f-label); letter-spacing: .24em; color: var(--frame);
+}
+.mod h3::before { content: ""; width: 6px; height: 11px; background: var(--frame); transform: skewX(-20deg); }
+.mod h3 .ja { font: 400 11px/1 var(--f-head); color: var(--text-dim); letter-spacing: .1em; }
+.mod h3::after { content: ""; order: 1; flex: 1 1 30px; height: 1px; background: linear-gradient(90deg, var(--frame-dim), transparent); }
+.mod h3 .aux { order: 2; font-weight: 400; color: var(--text-dim); letter-spacing: .08em; font-size: 10px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+@container (min-width: 780px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.note { font-size: 11px; letter-spacing: .14em; color: var(--lost); padding: 6px 0; }
+.note::before { content: "◌ "; }
+
+/* dials */
+.dials { display: grid; grid-template-columns: repeat(3, minmax(0, 290px)); justify-content: space-evenly; gap: 4px; margin-top: 10px; }
+.dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dial .bezel { fill: none; stroke: var(--frame-dim); stroke-width: 3; }
+.dial .bezel.thin { stroke: var(--frame); stroke-width: 1; stroke-dasharray: 1 5; }
+.dial .disc { fill: rgba(62,232,255,.035); stroke: var(--frame-dim); stroke-width: 1; }
+.dial .band { fill: none; stroke-width: 3; }
+.dial .band.warning { stroke: var(--warning); } .dial .band.serious { stroke: var(--serious); } .dial .band.critical { stroke: var(--critical); }
+.dial .tick { stroke: var(--text-dim); stroke-width: 1; }
+.dial .tick.major { stroke: var(--text); stroke-width: 2; }
+.dial .tl { fill: var(--text-dim); font: 10px var(--f-label); text-anchor: middle; dominant-baseline: central; }
+.dial .segs { filter: drop-shadow(0 0 3px rgba(62,232,255,.55)); }
+.dial .seg { stroke: var(--data-dim); stroke-width: 5.5; transition: stroke .35s; }
+.dial .seg.on { stroke: var(--data); }
+.dial .seg.z-warning { stroke: var(--warning-dim); } .dial .seg.z-warning.on { stroke: var(--warning); }
+.dial .seg.z-serious { stroke: var(--serious-dim); } .dial .seg.z-serious.on { stroke: var(--serious); }
+.dial .seg.z-critical { stroke: var(--critical-dim); } .dial .seg.z-critical.on { stroke: var(--critical); }
+.dial .ptr, .dial .pk {
+  transform-box: view-box; transform-origin: 110px 110px;
+  transition: transform 1.1s cubic-bezier(.25, .8, .25, 1);   /* eases in; never overshoots the reading */
+}
+.dial .ptr path { fill: var(--text); }
+.dial .pk path { fill: none; stroke: var(--frame); stroke-width: 1.5; }
+.dial .val { font: 700 36px var(--f-num); fill: var(--text); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.dial .val .u { font-size: 15px; fill: var(--text-dim); }
+.dial .sub { font: 9.5px var(--f-label); fill: var(--text-dim); letter-spacing: .1em; text-anchor: middle; }
+.dial .ttl { font: 700 12px var(--f-label); letter-spacing: .26em; fill: var(--frame); text-anchor: middle; }
+.dial .ttl .ja { font: 400 12px var(--f-head); letter-spacing: .1em; fill: var(--text-dim); }
+.dial[data-sev="warning"] .val { fill: var(--warning); }
+.dial[data-sev="serious"] .val { fill: var(--serious); }
+.dial[data-sev="critical"] .val { fill: var(--critical); }
+.dial[data-sev="warning"] .sub { fill: var(--warning); }
+.dial[data-sev="serious"] .sub { fill: var(--serious); }
+.dial[data-sev="critical"] .sub { fill: var(--critical); }
+.dial.nosig .val { fill: var(--lost); font: 700 17px var(--f-label); letter-spacing: .12em; }
+.dial.nosig .ptr path { fill: var(--lost); }
+
+/* segmented bars and meter rows */
+.mlist { display: grid; gap: 7px; container-type: inline-size; }
+.mrow { display: grid; grid-template-columns: minmax(64px, 10em) minmax(50px, 1fr) auto; gap: 10px; align-items: center; }
+.mname { font-size: 11px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfig { font: 600 14px/1 var(--f-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.mtag { font: 700 10px var(--f-label); letter-spacing: .08em; margin-right: 6px; }
+[data-sev="warning"] > .mfig .mtag { color: var(--warning); }
+[data-sev="serious"] > .mfig .mtag { color: var(--serious); }
+[data-sev="critical"] > .mfig .mtag { color: var(--critical); }
+/* a list narrower than this puts each bar under its name and figure */
+@container (max-width: 420px) {
+  .mrow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .mrow .segbar { grid-column: 1 / -1; grid-row: 2; }
+  .guest { grid-template-columns: 10px 3.4em minmax(0, 1fr) 2.2em; }
+  .guest { row-gap: 3px; }
+  .guest .segbar { grid-column: 2 / -1; grid-row: 2; }
+  .guest .gfig { grid-column: 2 / -1; grid-row: 3; text-align: left; }
+}
+.segbar { display: flex; gap: 2px; height: 12px; min-width: 0; padding-left: 3px; }
+.segbar i { flex: 1; min-width: 1px; background: var(--data-dim); transform: skewX(-22deg); transition: background-color .35s; }
+.segbar i.on { background: var(--data); box-shadow: 0 0 6px rgba(62,232,255,.55); }
+.segbar[data-sev="warning"] i { background: var(--warning-dim); }  .segbar[data-sev="warning"] i.on { background: var(--warning); box-shadow: 0 0 6px rgba(255,210,63,.5); }
+.segbar[data-sev="serious"] i { background: var(--serious-dim); }  .segbar[data-sev="serious"] i.on { background: var(--serious); box-shadow: 0 0 6px rgba(255,138,31,.5); }
+.segbar[data-sev="critical"] i { background: var(--critical-dim); } .segbar[data-sev="critical"] i.on { background: var(--critical); box-shadow: 0 0 6px rgba(255,45,74,.6); }
+.segbar.nosig i { background: transparent; border: 1px dashed var(--frame-dim); }
+
+/* thread array: one hex per logical CPU, filled from the bottom by its load */
+.hexes { display: flex; flex-wrap: wrap; row-gap: 16px; padding: 2px 0 12px 1px; }
+.hex {
+  position: relative; width: 26px; height: 22px; background: var(--data-dim); overflow: hidden;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.hex + .hex { margin-left: -5px; }
+.hex:nth-child(even) { transform: translateY(11.5px); }
+.hex i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--data); transition: height .9s cubic-bezier(.25,.8,.25,1); }
+
+/* cooling: a rotor per fan, spun at a fixed fraction of its measured speed */
+.rotors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rotor { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rotor svg { width: 54px; height: 54px; flex: none; }
+.rotor .housing { fill: rgba(62,232,255,.04); stroke: var(--frame); stroke-width: 1.5; }
+.rotor .ring { fill: none; stroke: var(--frame-dim); stroke-width: 1; stroke-dasharray: 2 2; }
+.rotor .blades path { fill: var(--data); opacity: .85; }
+.rotor .hub { fill: var(--void); stroke: var(--data); stroke-width: 1.5; }
+.rotor[data-state="stopped"] .blades path { fill: var(--text-dim); opacity: .6; }
+.rotor[data-state="nosig"] .blades path { fill: var(--lost); opacity: .5; }
+.rinfo { min-width: 0; }
+.rname { font-size: 11px; letter-spacing: .1em; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rval { font: 700 22px/1.1 var(--f-num); font-variant-numeric: tabular-nums; }
+.rotor[data-state="nosig"] .rval { font: 700 12px var(--f-label); color: var(--lost); letter-spacing: .12em; }
+.rsub { font-size: 10px; color: var(--text-dim); letter-spacing: .08em; }
+
+/* power */
+.batt { display: flex; align-items: center; gap: 12px; }
+.batt .segbar { width: 150px; height: 22px; padding: 3px 3px 3px 6px; border: 1.5px solid var(--frame); }
+.batt .nub { width: 5px; height: 10px; background: var(--frame); margin-left: -10px; }
+.batt b { font: 700 26px/1 var(--f-num); }
+.batt .bsrc { font-size: 10px; letter-spacing: .16em; color: var(--text-dim); }
+
+/* gpu */
+.gpu-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 20px; align-items: center; }
+.gpu-grid .gd { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); gap: 6px; }
+@container (min-width: 620px) { .gpu-grid { grid-template-columns: 340px minmax(0, 1fr); } }
+
+/* waveform scopes */
+.scopes { display: grid; gap: 10px; }
+.scope-h, .scope-f { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; letter-spacing: .12em; color: var(--text-dim); }
+.scope-h b { font: 700 14px var(--f-num); color: var(--text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.scope svg { display: block; width: 100%; height: 64px; background: rgba(62,232,255,.03); border: 1px solid var(--frame-dim); cursor: crosshair; }
+.scope .sgrid { stroke: var(--frame-dim); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+.scope .trace { fill: none; stroke: var(--data); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(62,232,255,.8)); }
+.scope .sfill { fill: rgba(62,232,255,.10); }
+.scope .xh { stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* proxmox subunits */
+.glist { display: grid; gap: 6px; container-type: inline-size; }
+.guest { display: grid; grid-template-columns: 10px 3.4em minmax(60px, 1fr) 2.2em minmax(50px, .8fr) auto; gap: 8px; align-items: center; font-size: 11px; }
+.guest .lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.guest[data-on="0"] { color: var(--text-dim); }
+.guest[data-on="0"] .lamp { background: transparent; border: 1.5px solid var(--lost); box-shadow: none; }
+.guest .gid { font: 700 13px var(--f-num); color: var(--frame); }
+.guest .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .05em; }
+.guest .gtype { font-size: 9px; letter-spacing: .1em; color: var(--text-dim); border: 1px solid var(--frame-dim); text-align: center; padding: 1px 0; }
+.guest .gfig { font: 600 12.5px var(--f-num); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+details summary { cursor: pointer; font-size: 10px; letter-spacing: .18em; color: var(--text-dim); margin: 8px 0 6px; }
+details summary:hover { color: var(--text); }
+
+/* ticker: the same live readings, scrolling */
+.ticker {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 30px; overflow: hidden;
+  background: rgba(7,5,26,.94); border-top: 1px solid var(--frame-dim); display: flex; align-items: center;
+}
+.ticker-label {
+  flex: none; height: 100%; display: flex; align-items: center; padding: 0 12px; z-index: 1;
+  background: var(--frame); color: var(--void); font: 700 10px var(--f-label); letter-spacing: .25em;
+}
+.ticker-win { flex: 1; overflow: hidden; }
+.ticker-track { display: inline-flex; white-space: pre; animation: tick 60s linear infinite; font: 12px var(--f-label); color: var(--data); }
+@keyframes tick { to { transform: translateX(-50%); } }
+
+#tip {
+  position: fixed; z-index: 70; display: none; pointer-events: none; padding: 6px 10px;
+  background: rgba(7,5,26,.96); border: 1px solid var(--frame); font-size: 11px; letter-spacing: .06em;
+}
+#tip b { font: 700 15px var(--f-num); color: var(--data); }
+
+@media (max-width: 700px) {
+  .top { position: relative; gap: 10px 18px; }
+  .top-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 18px; }
+  .ts b { font-size: 17px; }
+  .alarm { top: 0; }
+}
+@media (max-width: 560px) {
+  .units { padding: 14px 10px; }
+  .top { padding: 8px 12px 10px; }
+  .unit { padding: 12px 10px 14px; }
+  .dial .tl { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .beam { display: none; }
+  .ticker-track { transform: none; }
+}
+</style>
+</head>
+<body>
+<div class="beam" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand">
+    <svg class="emblem" viewBox="0 0 40 40" aria-hidden="true">
+      <polygon points="20,2 36,11 36,29 20,38 4,29 4,11"/>
+      <path d="M13 12h4v6h6v-6h4v16h-4v-6h-6v6h-4z"/>
+    </svg>
+    <div>
+      <div class="brand-name">HWDASH</div>
+      <div class="brand-sub"><span class="ja" aria-hidden="true">機体状況監視</span>UNIT MONITOR · BRIDGE</div>
+    </div>
+  </div>
+  <div class="top-stats">
+    <div class="ts"><span class="k">BOARD</span><b id="t-board">—</b></div>
+    <div class="ts"><span class="k">UNITS ONLINE</span><b id="t-online">—</b></div>
+    <div class="ts" id="ts-sub" hidden><span class="k">SUBUNITS ACTIVE</span><b id="t-sub">—</b></div>
+    <div class="ts"><span class="k">UPLINK</span><b id="t-uplink">…</b></div>
+    <div class="ts"><span class="k">LOCAL TIME</span><b id="t-clock">--:--:--</b></div>
+  </div>
+  <a class="btn" href="/">STANDARD VIEW</a>
+</header>
+<div class="alarm" id="alarm" role="alert" hidden><span id="alarm-text"></span></div>
+<div class="empty" id="empty" hidden><b><span lang="ja">待機中</span> NO UNITS</b>No computer is reporting yet. On each machine run<br><br><code id="empty-cmd"></code></div>
+<main class="units" id="units"></main>
+<footer class="ticker" aria-hidden="true">
+  <div class="ticker-label">LIVE</div>
+  <div class="ticker-win"><div class="ticker-track" id="ticker"><span></span><span></span></div></div>
+</footer>
+<div id="tip" role="status"></div>
+
+<script>
+"use strict";
+const POLL_MS = 2000;
+const ROTOR_SLOW = 30;          // rotors are drawn at 1/30 of the fan's measured RPM
+const TEMPS_SHOWN = 8;
+const $ = (s, el = document) => el.querySelector(s);
+const SVGNS = "http://www.w3.org/2000/svg";
+const stillQuery = matchMedia("(prefers-reduced-motion: reduce)");
+let lastData = null, lastOk = 0, frozenAll = false;
+
+// ---------- formatting (same rules as the standard view)
+const fmtBytes = (b, d = 1) => {
+  if (b == null) return "–";
+  const u = ["B", "KB", "MB", "GB", "TB", "PB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return `${b.toFixed(i < 2 ? 0 : d)} ${u[i]}`;
+};
+const fmtRate = b => b == null ? "–" : fmtBytes(b, 1) + "/s";
+const fmtNum = (v, d = 0) => v == null || isNaN(v) ? "–" : Number(v).toFixed(d);
+const fmtGHz = mhz => mhz ? (mhz / 1000).toFixed(2) : "–";
+const fmtDur = s => {
+  if (s == null) return "–";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : `${Math.floor(s)}s`;
+};
+const ago = s => s < 5 ? "just now" : `${fmtDur(s)} ago`;
+const clockStr = d => d.toLocaleTimeString([], { hour12: false });
+
+// ---------- severity (same thresholds as the standard view; always shown with a text label)
+function sevPct(p, warn = 75, serious = 90, crit = 97) {
+  if (p == null) return "";
+  return p >= crit ? "critical" : p >= serious ? "serious" : p >= warn ? "warning" : "";
+}
+function sevTemp(t, high, crit) {
+  if (t == null) return "";
+  const c = crit || 100, h = high || Math.min(c - 10, 85);
+  return t >= c - 3 ? "critical" : t >= h ? "serious" : t >= h - 10 ? "warning" : "";
+}
+// The temperature dials use sevTemp's defaults (no limits are reported for the CPU package).
+const TEMP_ZONES = [{ from: 75, to: 85, sev: "warning" }, { from: 85, to: 97, sev: "serious" }, { from: 97, to: 100, sev: "critical" }];
+const RANK = { "": 0, warning: 1, serious: 2, critical: 3 };
+const LEVELS = {
+  "":       { word: "NOMINAL",     ja: "正常",     icon: "●" },
+  warning:  { word: "CAUTION",     ja: "注意",     icon: "▲" },
+  serious:  { word: "WARNING",     ja: "警告",     icon: "▲" },
+  critical: { word: "CRITICAL",    ja: "危険",     icon: "■" },
+  lost:     { word: "SIGNAL LOST", ja: "信号途絶", icon: "◌" },
+};
+const rowTag = (sev, temp) => !sev ? "" : sev === "warning" ? "▲ HIGH" : sev === "serious" ? (temp ? "▲ HOT" : "▲ V.HIGH") : "■ CRIT";
+
+// Every out-of-limit reading on a machine, worst first.
+function assess(s) {
+  const out = [], add = (sev, text) => { if (sev) out.push({ sev, text }); };
+  const m = s.mem || {}, temps = s.temps || [];
+  if (temps.length) temps.forEach(t => add(sevTemp(t.c, t.high, t.crit), `${t.chip} ${t.label} ${fmtNum(t.c, 0)} °C`));
+  else {
+    add(sevTemp(s.cpu_temp_c), `CPU ${fmtNum(s.cpu_temp_c, 0)} °C`);
+    (s.gpus || []).forEach(g => add(sevTemp(g.temp_c), `${g.name} ${fmtNum(g.temp_c, 0)} °C`));
+  }
+  add(sevPct(m.pct, 80, 90, 95), `MEMORY ${fmtNum(m.pct)}%`);
+  if (m.swap_total) add(sevPct(m.swap_pct, 50, 80, 95), `SWAP ${fmtNum(m.swap_pct)}%`);
+  (s.disks || []).forEach(d => {
+    if (d.health && d.health !== "ONLINE") add("critical", `POOL ${d.device} ${d.health}`);
+    else add(sevPct(d.pct, 80, 90, 95), `STORAGE ${d.mount} ${fmtNum(d.pct)}%`);
+  });
+  const pve = s.proxmox;
+  if (pve && pve.error) add("warning", "SUBUNIT LINK ERROR");
+  ((pve && pve.storage) || []).forEach(st => add(sevPct(st.pct, 80, 90, 95), `POOL STORAGE ${st.name} ${fmtNum(st.pct)}%`));
+  const b = s.battery;
+  if (b && !b.plugged) add(b.pct <= 10 ? "critical" : b.pct <= 20 ? "warning" : "", `BATTERY ${b.pct}%`);
+  out.sort((x, y) => RANK[y.sev] - RANK[x.sev]);
+  return { level: out.length ? out[0].sev : "", issues: out };
+}
+
+// ---------- DOM helpers. Data only ever goes in through textContent / setAttribute.
+function S(tag, attrs = {}) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function frag(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; } // fixed markup only
+function setText(el, t) { t = String(t); if (el.textContent !== t) el.textContent = t; }
+const polar = (c, r, deg) => { const a = deg * Math.PI / 180; return [+(c + r * Math.sin(a)).toFixed(2), +(c - r * Math.cos(a)).toFixed(2)]; };
+function arc(c, r, a0, a1) { const [x0, y0] = polar(c, r, a0), [x1, y1] = polar(c, r, a1); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; }
+function peakOf(hist, idx) { let p = null; for (const pt of hist) if (pt[idx] != null && (p == null || pt[idx] > p)) p = pt[idx]; return p; }
+
+// Keep one DOM node per item key; create, update, reorder and drop nodes in place,
+// so needles and fills animate between readings instead of being rebuilt.
+function syncList(box, items, key, create, update) {
+  const old = new Map();
+  for (const n of box.children) old.set(n.dataset.key, n);
+  let prev = null;
+  items.forEach((it, i) => {
+    const k = String(key(it, i));
+    let n = old.get(k);
+    if (n) old.delete(k); else { n = create(it, i); n.dataset.key = k; }
+    update(n, it, i);
+    const want = prev ? prev.nextSibling : box.firstChild;
+    if (n !== want) box.insertBefore(n, want);
+    prev = n;
+  });
+  old.forEach(n => n.remove());
+}
+
+// ---------- segmented bar + meter row
+function segbar(n) { const b = document.createElement("span"); b.className = "segbar"; for (let i = 0; i < n; i++) b.append(document.createElement("i")); return b; }
+function setSeg(b, pct, sev = "", label = "") {
+  const n = b.children.length, has = pct != null && !isNaN(pct);
+  const p = has ? Math.max(0, Math.min(100, pct)) : 0;
+  const lit = p > 0 ? Math.max(1, Math.round(p / 100 * n)) : 0;
+  for (let i = 0; i < n; i++) b.children[i].classList.toggle("on", i < lit);
+  b.dataset.sev = sev; b.classList.toggle("nosig", !has);
+  b.setAttribute("role", "meter"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100");
+  if (has) b.setAttribute("aria-valuenow", p.toFixed(0)); else b.removeAttribute("aria-valuenow");
+  if (label) b.setAttribute("aria-label", label);
+}
+function meterRow() {
+  const r = frag(`<div class="mrow"><span class="mname"></span><span class="mbar"></span><span class="mfig"><span class="mtag"></span><span class="mval"></span></span></div>`);
+  r.replaceChild(segbar(24), r.children[1]);
+  return r;
+}
+function setRow(r, { name, title, pct, fig, sev = "", tag = "" }) {
+  setText(r.children[0], name); r.title = title || name; r.dataset.sev = sev;
+  setSeg(r.children[1], pct, sev, name);
+  setText(r.querySelector(".mtag"), tag); setText(r.querySelector(".mval"), fig);
+}
+
+// ---------- dial: 240° sweep, LED segments, a pointer that eases to each new reading,
+// an optional hollow marker (peak in the history window, or fastest core).
+function makeDial(o) {
+  const { title, ja, min, max, majors, minor, unit, fmt, zones = [], segs = 40, tickFmt = v => String(v) } = o;
+  const C = 110, A0 = -120, A1 = 120;
+  const frac = v => Math.max(0, Math.min(1, (v - min) / (max - min)));
+  const ang = v => A0 + (A1 - A0) * frac(v);
+  const zoneOf = v => { let z = ""; for (const zz of zones) if (v >= zz.from) z = zz.sev; return z; };
+  const el = document.createElement("div"); el.className = "dial"; el.setAttribute("role", "img");
+  const svg = S("svg", { viewBox: "0 0 220 196" });
+  svg.append(S("path", { d: arc(C, 106, A0 - 3, A1 + 3), class: "bezel" }));
+  svg.append(S("path", { d: arc(C, 101, A0, A1), class: "bezel thin" }));
+  svg.append(S("circle", { cx: C, cy: C, r: 40, class: "disc" }));
+  zones.forEach(z => svg.append(S("path", { d: arc(C, 72, ang(z.from), ang(z.to)), class: "band " + z.sev })));
+  const ticks = S("g");
+  for (let i = 0; ; i++) {
+    const v = +(min + i * minor).toFixed(6); if (v > max + 1e-9) break;
+    const major = majors.some(m => Math.abs(m - v) < 1e-6), a = ang(v);
+    const [x0, y0] = polar(C, major ? 59 : 63, a), [x1, y1] = polar(C, 68, a);
+    ticks.append(S("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: major ? "tick major" : "tick" }));
+    if (major) { const [lx, ly] = polar(C, 49, a); const t = S("text", { x: lx, y: ly, class: "tl" }); t.textContent = tickFmt(v); ticks.append(t); }
+  }
+  svg.append(ticks);
+  const segG = S("g", { class: "segs" }), segEls = [];
+  for (let i = 0; i < segs; i++) {
+    const f = (i + .5) / segs, v = min + (max - min) * f, a = A0 + (A1 - A0) * f;
+    const [x0, y0] = polar(C, 77, a), [x1, y1] = polar(C, 92, a), z = zoneOf(v);
+    const l = S("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: "seg" + (z ? " z-" + z : "") });
+    l._v = v; segG.append(l); segEls.push(l);
+  }
+  svg.append(segG);
+  const pk = S("g", { class: "pk" }); pk.append(S("path", { d: "M110 15 L104.5 5 L115.5 5 Z" })); pk.style.visibility = "hidden";
+  const ptr = S("g", { class: "ptr" }); ptr.append(S("path", { d: "M110 16 L104 5 L116 5 Z" }));
+  svg.append(pk, ptr);
+  const val = S("text", { x: C, y: 120, class: "val" }), vNum = S("tspan"), vUnit = S("tspan", { class: "u", dx: "2" });
+  val.append(vNum, vUnit);
+  const sub = S("text", { x: C, y: 154, class: "sub" });
+  const ttl = S("text", { x: C, y: 184, class: "ttl" }), tJa = S("tspan", { class: "ja" }), tEn = S("tspan", { dx: "6" });
+  tJa.textContent = ja; tEn.textContent = title; ttl.append(tJa, tEn);
+  svg.append(val, sub, ttl);
+  el.append(svg);
+  ptr.style.transform = `rotate(${A0}deg)`;
+  return {
+    el,
+    set(v, { sub: subTxt = "", sev = "", peak = null } = {}) {
+      const has = v != null && !isNaN(v);
+      el.classList.toggle("nosig", !has); el.dataset.sev = has ? sev : "";
+      ptr.style.transform = `rotate(${has ? ang(v) : A0}deg)`;
+      for (const s of segEls) s.classList.toggle("on", has && s._v <= v);
+      setText(vNum, has ? fmt(v) : "NO SIGNAL"); setText(vUnit, has ? unit : "");
+      setText(sub, subTxt);
+      pk.style.visibility = peak != null ? "visible" : "hidden";
+      if (peak != null) pk.style.transform = `rotate(${ang(peak)}deg)`;
+      el.setAttribute("aria-label", `${title}: ${has ? fmt(v) + " " + unit : "no signal"}${subTxt ? ", " + subTxt : ""}`);
+    },
+  };
+}
+
+// ---------- fan rotor
+const rotors = new Set();
+function makeRotor() {
+  const n = frag(`<div class="rotor"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="housing" cx="20" cy="20" r="18.5"/><circle class="ring" cx="20" cy="20" r="16"/><g class="blades"></g><circle class="hub" cx="20" cy="20" r="4"/></svg><div class="rinfo"><div class="rname"></div><div class="rval"></div><div class="rsub"></div></div></div>`);
+  const g = n.querySelector(".blades");
+  for (let k = 0; k < 7; k++) g.append(S("path", { d: "M20 20C21 15 24 9.5 27.5 7.5C29.5 11 28 16.5 20 20Z", transform: `rotate(${(k * 360 / 7).toFixed(2)} 20 20)` }));
+  n._rot = { g, angle: 0, rate: 0, target: 0, frozen: false, resume: false };
+  rotors.add(n._rot);
+  return n;
+}
+function setRotor(n, f, frozen) {
+  // deg/s: RPM scaled down by ROTOR_SLOW. A fan that only reports duty % is drawn as if 100% were 3000 RPM.
+  const rpm = f.rpm != null ? f.rpm : f.pct != null ? f.pct * 30 : 0;
+  Object.assign(n._rot, { target: rpm * 6 / ROTOR_SLOW, frozen });
+  const nosig = f.rpm == null && f.pct == null;
+  n.dataset.state = nosig ? "nosig" : (f.rpm === 0 || (f.rpm == null && f.pct === 0)) ? "stopped" : "spin";
+  n.title = `${f.chip} ${f.label} · rotor drawn at 1/${ROTOR_SLOW} of measured speed`;
+  setText(n.querySelector(".rname"), f.label);
+  setText(n.querySelector(".rval"), nosig ? "NO SIGNAL" : f.rpm != null ? (f.rpm === 0 ? "STOPPED" : `${f.rpm.toLocaleString()} RPM`) : `${f.pct}%`);
+  setText(n.querySelector(".rsub"), f.rpm != null && f.pct != null ? `${f.pct}% DUTY · ${f.chip}` : f.chip);
+}
+let rafT = 0;
+function spin(t) {
+  const dt = rafT ? Math.min(0.1, (t - rafT) / 1000) : 0; rafT = t;
+  for (const r of rotors) {
+    if (!r.g.isConnected) { rotors.delete(r); continue; }
+    // Unknown state (lost unit, lost uplink): stop drawing motion at once; don't fake a spin-down.
+    if (frozenAll || r.frozen || stillQuery.matches) { r.rate = 0; r.resume = true; continue; }
+    if (r.resume) { r.rate = r.target; r.resume = false; }
+    r.rate += (r.target - r.rate) * Math.min(1, dt * 1.5);    // real fans ramp; so does the drawing
+    if (r.rate < 0.5) continue;
+    r.angle = (r.angle + r.rate * dt) % 360;
+    r.g.setAttribute("transform", `rotate(${r.angle.toFixed(1)} 20 20)`);
+  }
+  requestAnimationFrame(spin);
+}
+requestAnimationFrame(spin);
+
+// ---------- waveform scope (one series per scope; hover for any sample)
+function makeScope(title, idx, min, max, fmtV) {
+  const n = frag(`<div class="scope"><div class="scope-h"><span class="sname"></span><b class="sval"></b></div>
+    <svg viewBox="0 0 300 64" preserveAspectRatio="none"><path class="sgrid" d="M0 16H300M0 32H300M0 48H300M60 0V64M120 0V64M180 0V64M240 0V64"/>
+    <polygon class="sfill" points=""/><polyline class="trace" points=""/><line class="xh" x1="0" x2="0" y1="0" y2="64" visibility="hidden"/></svg>
+    <div class="scope-f"><span class="sspan"></span><span class="sscale"></span></div></div>`);
+  setText(n.querySelector(".sname"), title);
+  n._scope = { idx, min, max, fmtV, title, pts: [] };
+  return {
+    el: n,
+    set(hist, unitName) {
+      const sc = n._scope, pts = hist.filter(p => p[idx] != null);
+      sc.pts = pts; sc.unit = unitName;
+      setText(n.querySelector(".sscale"), `SCALE ${fmtV(min)} – ${fmtV(max)}`);
+      if (pts.length < 2) {
+        n.querySelector(".trace").setAttribute("points", ""); n.querySelector(".sfill").setAttribute("points", "");
+        setText(n.querySelector(".sval"), pts.length ? fmtV(pts[0][idx]) : "NO SIGNAL"); setText(n.querySelector(".sspan"), "");
+        return;
+      }
+      const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+      const X = t => (t - t0) / Math.max(1, t1 - t0) * 300, Y = v => 64 - (Math.max(min, Math.min(max, v)) - min) / (max - min) * 64;
+      const line = pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[idx]).toFixed(1)}`).join(" ");
+      n.querySelector(".trace").setAttribute("points", line);
+      n.querySelector(".sfill").setAttribute("points", `0,64 ${line} 300,64`);
+      setText(n.querySelector(".sval"), fmtV(pts[pts.length - 1][idx]));
+      setText(n.querySelector(".sspan"), `LAST ${fmtDur(t1 - t0).toUpperCase()} → NOW`);
+    },
+  };
+}
+document.addEventListener("mousemove", ev => {
+  const tip = $("#tip"), svg = ev.target.closest && ev.target.closest(".scope svg");
+  document.querySelectorAll(".scope .xh").forEach(l => { if (!svg || !svg.contains(l)) l.setAttribute("visibility", "hidden"); });
+  const sc = svg && svg.parentNode._scope;
+  if (!sc || sc.pts.length < 2 || !lastData) { tip.style.display = "none"; return; }
+  const r = svg.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+  const t0 = sc.pts[0][0], t1 = sc.pts[sc.pts.length - 1][0], tt = t0 + fx * (t1 - t0);
+  let best = sc.pts[0]; for (const p of sc.pts) if (Math.abs(p[0] - tt) < Math.abs(best[0] - tt)) best = p;
+  const x = (best[0] - t0) / Math.max(1, t1 - t0) * 300, xh = svg.querySelector(".xh");
+  xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
+  tip.replaceChildren();
+  const b = document.createElement("b"); b.textContent = sc.fmtV(best[sc.idx]);
+  tip.append(b, document.createElement("br"), `${sc.title} · ${sc.unit} · ${ago(lastData.server_time - best[0])}`);
+  tip.style.display = "block";
+  tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 12) + "px";
+  tip.style.top = (ev.clientY - tip.offsetHeight - 12) + "px";
+});
+
+// ---------- gpu, battery, proxmox guest
+function makeGpu() {
+  const n = frag(`<section class="mod"><h3>GPU <span class="ja">映像演算</span><span class="aux"></span></h3><div class="gpu-grid"><div class="gd"></div><div class="mlist"></div></div></section>`);
+  n._load = makeDial({ title: "LOAD", ja: "負荷", min: 0, max: 100, majors: [0, 50, 100], minor: 10, unit: "%", fmt: v => fmtNum(v, 0), segs: 30 });
+  n._temp = makeDial({ title: "TEMP", ja: "温度", min: 20, max: 100, majors: [20, 60, 100], minor: 10, unit: "°C", fmt: v => fmtNum(v, 0), zones: TEMP_ZONES, segs: 30 });
+  n.querySelector(".gd").append(n._load.el, n._temp.el);
+  return n;
+}
+function setGpu(n, g) {
+  setText(n.querySelector(".aux"), `${g.name}${g.integrated ? " · INTEGRATED" : ""}`);
+  n._load.set(g.util_pct, { sub: g.clock_mhz ? `${fmtNum(g.clock_mhz)} MHz` : "" });
+  const ts = sevTemp(g.temp_c);
+  n._temp.set(g.temp_c, { sev: ts, sub: [ts ? rowTag(ts, true) : "", g.power_w != null ? `${fmtNum(g.power_w, 1)} W` : ""].filter(Boolean).join(" · ") });
+  const rows = [];
+  if (g.mem_total) rows.push({ k: "mem", name: g.integrated ? "SHARED MEM" : "VRAM", pct: g.mem_used / g.mem_total * 100, fig: `${fmtBytes(g.mem_used)} / ${fmtBytes(g.mem_total)}` });
+  if (g.fan_pct != null) rows.push({ k: "fan", name: "FAN", pct: g.fan_pct, fig: `${fmtNum(g.fan_pct)}%` });
+  if (g.power_w != null) rows.push({ k: "pw", name: "POWER DRAW", pct: null, fig: `${fmtNum(g.power_w, 1)} W`, title: "Power draw (no rated limit reported)" });
+  syncList(n.querySelector(".mlist"), rows, x => x.k, meterRow, (r, x) => { setRow(r, x); r.children[1].style.visibility = x.pct == null ? "hidden" : ""; });
+}
+function guestRow() {
+  const r = frag(`<div class="guest"><span class="lamp"></span><span class="gid"></span><span class="gname"></span><span class="gtype"></span><span class="gbar"></span><span class="gfig"></span></div>`);
+  r.replaceChild(segbar(16), r.children[4]);
+  return r;
+}
+function setGuest(r, x) {
+  const on = x.status === "running", memPct = x.maxmem ? x.mem / x.maxmem * 100 : null;
+  r.dataset.on = on ? "1" : "0";
+  r.title = `${x.type} ${x.vmid} · ${x.name} · ${x.status}${on ? " · up " + fmtDur(x.uptime_s) : ""}`;
+  setText(r.children[1], x.vmid); setText(r.children[2], x.name); setText(r.children[3], x.type);
+  setSeg(r.children[4], on ? memPct : 0, "", `${x.name} memory`);
+  setText(r.children[5], on ? `${fmtNum(x.cpu_pct, x.cpu_pct < 10 ? 1 : 0)}% CPU · ${fmtBytes(x.mem)} / ${fmtBytes(x.maxmem)}` : String(x.status).toUpperCase());
+}
+
+// ---------- unit panel: built once per machine, then updated in place
+const UNIT_HTML = `
+<div class="u-head">
+  <div class="u-tag" aria-hidden="true"><span>UNIT</span><span class="ja">機体</span></div>
+  <div class="u-id">
+    <h2 class="u-name"><span data-r="name"></span></h2>
+    <div class="u-meta" data-r="meta"></div>
+    <div class="u-meta u-time"><span data-r="uptime"></span><span data-r="sync"></span></div>
+  </div>
+  <div class="u-side">
+    <div class="chip"><span class="ja" data-r="chipja" aria-hidden="true"></span><b data-r="chip"></b></div>
+    <button class="btn small" data-r="remove" hidden>REMOVE UNIT</button>
+  </div>
+</div>
+<div class="u-reason" data-r="reason"></div>
+<div class="u-body">
+  <div class="dials" data-r="dials"></div>
+  <section class="mod" data-r="threadsmod"><h3>THREAD ARRAY <span class="ja">演算核</span><span class="aux" data-r="threadsaux"></span></h3><div class="hexes" data-r="threads" role="img"></div></section>
+  <div class="cols">
+    <div>
+      <section class="mod"><h3>MEMORY <span class="ja">記憶</span></h3><div class="mlist" data-r="mem"></div></section>
+      <section class="mod"><h3>STORAGE <span class="ja">記録装置</span></h3><div class="mlist" data-r="disks"></div><div class="note" data-r="disksnone" hidden>NO STORAGE TELEMETRY</div></section>
+      <section class="mod" data-r="powermod" hidden><h3>POWER <span class="ja">電源</span></h3>
+        <div class="batt"><span data-r="battbar"></span><span class="nub"></span><div><b data-r="battpct"></b><div class="bsrc" data-r="battsrc"></div></div></div></section>
+    </div>
+    <div>
+      <section class="mod"><h3>COOLING <span class="ja">冷却</span><span class="aux">ROTORS AT 1/30 MEASURED SPEED</span></h3><div class="rotors" data-r="fans"></div><div class="note" data-r="fansnone" hidden>NO FAN SENSORS REPORTED</div></section>
+      <section class="mod"><h3>THERMAL <span class="ja">熱分布</span><span class="aux" data-r="tempsaux"></span></h3><div class="mlist" data-r="temps"></div>
+        <details data-r="tempsmored" hidden><summary data-r="tempsmores"></summary><div class="mlist" data-r="tempsmore"></div></details>
+        <div class="note" data-r="tempsnone" hidden></div></section>
+    </div>
+  </div>
+  <div data-r="gpus"></div>
+  <div class="cols">
+    <section class="mod"><h3>I/O <span class="ja">入出力</span><span class="aux">LOG SCALE 1 KB/s – 1 GB/s</span></h3><div class="mlist" data-r="io"></div></section>
+    <section class="mod"><h3>WAVEFORM <span class="ja">波形</span></h3><div class="scopes" data-r="scopes"></div></section>
+  </div>
+  <div data-r="pve" hidden>
+    <section class="mod"><h3>SUBUNITS <span class="ja">子機</span><span class="aux" data-r="pveaux"></span></h3><div class="note" data-r="pvenote" hidden></div>
+      <div class="glist" data-r="guests"></div>
+      <details data-r="stoppedd" hidden><summary data-r="stoppeds"></summary><div class="glist" data-r="stopped"></div></details></section>
+    <section class="mod" data-r="pvestmod" hidden><h3>POOL STORAGE <span class="ja">記録領域</span></h3><div class="mlist" data-r="pvest"></div></section>
+  </div>
+</div>
+<div class="lost-banner" aria-hidden="true"><b>信号途絶</b><span>SIGNAL LOST</span></div>`;
+
+function createUnit(name) {
+  const root = document.createElement("article");
+  root.className = "unit"; root.innerHTML = UNIT_HTML;
+  const r = {}; root.querySelectorAll("[data-r]").forEach(e => { r[e.dataset.r] = e; });
+  const u = { name, root, r, clockMax: null };
+  root._u = u;
+  u.load = makeDial({ title: "LOAD", ja: "負荷", min: 0, max: 100, majors: [0, 25, 50, 75, 100], minor: 5, unit: "%", fmt: v => fmtNum(v, v < 10 ? 1 : 0) });
+  u.clockSlot = document.createElement("div");
+  u.temp = makeDial({ title: "CORE TEMP", ja: "温度", min: 20, max: 100, majors: [20, 40, 60, 80, 100], minor: 5, unit: "°C", fmt: v => fmtNum(v, 1), zones: TEMP_ZONES });
+  r.dials.append(u.load.el, u.clockSlot, u.temp.el);
+  const bb = segbar(10); r.battbar.replaceWith(bb); r.battbar = bb;
+  u.io = ["DISK READ", "DISK WRITE", "NET DOWN", "NET UP"].map(() => { const row = meterRow(); r.io.append(row); return row; });
+  u.scopeLoad = makeScope("LOAD", 1, 0, 100, v => `${fmtNum(v, 0)}%`);
+  u.scopeTemp = makeScope("CORE TEMP", 3, 20, 100, v => `${fmtNum(v, 1)} °C`);
+  r.scopes.append(u.scopeLoad.el, u.scopeTemp.el);
+  r.remove.addEventListener("click", async () => {
+    await fetch("/api/forget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: u.name }) });
+    if (lastData) lastData.hosts = lastData.hosts.filter(h => h.name !== u.name);
+    render();
+  });
+  return u;
+}
+
+const logPct = v => v == null ? null : v <= 0 ? 0 : Math.max(1, Math.min(100, (Math.log10(v) - 3) / 6 * 100));
+
+function updateUnit(u, h) {
+  const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, io = s.io || {}, hist = h.history || [], r = u.r;
+  const lost = !h.online, a = assess(s), L = LEVELS[lost ? "lost" : a.level];
+  u.root.dataset.level = lost ? "lost" : a.level || "ok";
+  u.root.classList.toggle("lost", lost);
+  u.root.setAttribute("aria-label", `${h.name}: ${L.word}`);
+  setText(r.name, h.name);
+  setText(r.meta, [s.os, s.arch, s.cpu_model].filter(Boolean).join(" · "));
+  setText(r.uptime, `OPERATIONAL ${fmtDur(s.uptime_s).toUpperCase()}`);
+  if (!frozenAll) setText(r.sync, lost ? `LAST CONTACT ${ago(h.age_s).toUpperCase()}` : `SYNC ${fmtNum(h.age_s, 1)} s AGO`);  // updateUplink owns it while frozen
+  setText(r.chipja, L.ja); setText(r.chip, `${L.icon} ${L.word}`);
+  r.remove.hidden = !lost;
+  setText(r.reason, lost
+    ? `◌ NO REPORT FOR ${fmtDur(h.age_s).toUpperCase()} · EVERYTHING BELOW IS THE LAST READING RECEIVED`
+    : a.issues.length
+      ? a.issues.slice(0, 3).map(i => `${LEVELS[i.sev].icon} ${i.text}`).join("    ") + (a.issues.length > 3 ? `    +${a.issues.length - 3} MORE` : "")
+      : "● ALL READINGS WITHIN LIMITS");
+
+  // dials
+  const span = hist.length > 1 ? hist[hist.length - 1][0] - hist[0][0] : 0;
+  const spanTxt = span >= 60 ? ` / ${fmtDur(span).toUpperCase()}` : "";
+  const pl = peakOf(hist, 1);
+  u.load.set(c.usage_pct, { peak: pl, sub: pl != null ? `PEAK ${fmtNum(pl, 0)}%${spanTxt}` : "" });
+
+  const rated = c.freq_mhz_rated_max, top = Math.max(c.freq_mhz_max_core || 0, c.freq_mhz_avg || 0, 1000);
+  const cmax = rated ? Math.ceil(rated / 500) / 2 : Math.max(u.clockMax || 0, Math.ceil(top / 500) / 2);
+  if (cmax !== u.clockMax) {
+    u.clockMax = cmax;
+    const majors = []; for (let g = 0; g <= cmax + 1e-9; g += cmax > 6 ? 2 : 1) majors.push(g);
+    u.clock = makeDial({ title: "CLOCK", ja: "周波数", min: 0, max: cmax, majors, minor: 0.25, unit: "GHz", fmt: v => v.toFixed(2), tickFmt: v => v.toFixed(0) });
+    u.clockSlot.replaceChildren(u.clock.el);
+    u.clockSlot.title = `Average clock of all cores. Scale 0–${cmax} GHz${rated ? `; rated max ${fmtGHz(rated)} GHz` : " (auto: no rated max reported)"}. Hollow marker: fastest core.`;
+  }
+  u.clock.set(c.freq_mhz_avg ? c.freq_mhz_avg / 1000 : null,
+    { peak: c.freq_mhz_max_core ? c.freq_mhz_max_core / 1000 : null, sub: c.freq_mhz_max_core ? `FASTEST CORE ${fmtGHz(c.freq_mhz_max_core)}` : "" });
+
+  const tsev = sevTemp(s.cpu_temp_c), pt = peakOf(hist, 3);
+  u.temp.set(s.cpu_temp_c, {
+    sev: tsev, peak: s.cpu_temp_c != null ? pt : null,
+    sub: s.cpu_temp_c == null ? "NO CPU SENSOR" : [tsev ? rowTag(tsev, true) : "", pt != null ? `PEAK ${fmtNum(pt, 0)} °C${tsev ? "" : spanTxt}` : ""].filter(Boolean).join(" · "),
+  });
+  u.load.el.title = "Average load of all threads. Hollow marker: highest in the history window.";
+  u.temp.el.title = "CPU package temperature. Bands: caution 75, warning 85, critical 97 °C. Hollow marker: highest in the history window.";
+
+  // thread array
+  const cores = c.per_core_pct || [];
+  r.threadsmod.hidden = !cores.length;
+  setText(r.threadsaux, [c.cores_logical && `${c.cores_logical} THREADS`, c.cores_physical && `${c.cores_physical} CORES`,
+    c.load_avg && `LOAD AVG ${c.load_avg.map(v => fmtNum(v, 2)).join(" ")}`].filter(Boolean).join(" · "));
+  syncList(r.threads, cores, (v, i) => i, () => frag(`<span class="hex"><i></i></span>`), (n, v, i) => {
+    const p = Math.max(0, Math.min(100, +v || 0));
+    n.firstChild.style.height = p + "%"; n.title = `Thread ${i}: ${Math.round(p)}%`;
+  });
+  r.threads.setAttribute("aria-label", `Per-thread load: ${cores.map(v => Math.round(v) + "%").join(", ")}`);
+
+  // memory
+  const memRows = [{ k: "ram", name: "RAM", pct: m.pct, sev: sevPct(m.pct, 80, 90, 95), fig: m.total ? `${fmtNum(m.pct)}% · ${fmtBytes(m.used)} / ${fmtBytes(m.total)}` : "NO SIGNAL" }];
+  if (m.swap_total) memRows.push({ k: "swap", name: "SWAP", pct: m.swap_pct, sev: sevPct(m.swap_pct, 50, 80, 95), fig: `${fmtNum(m.swap_pct)}% · ${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}` });
+  syncList(r.mem, memRows, x => x.k, meterRow, (n, x) => setRow(n, { ...x, tag: rowTag(x.sev) }));
+
+  // storage
+  const disks = s.disks || [];
+  syncList(r.disks, disks, d => `${d.mount}|${d.device}`, meterRow, (n, d) => {
+    const bad = d.health && d.health !== "ONLINE", sev = bad ? "critical" : sevPct(d.pct, 80, 90, 95);
+    setRow(n, { name: d.mount, title: `${d.mount} (${d.device}, ${d.fstype}${d.health ? ", " + d.health : ""})`, pct: d.pct, sev,
+      fig: `${fmtBytes(d.free)} free / ${fmtBytes(d.total)}`, tag: bad ? `■ ${d.health}` : rowTag(sev) });
+  });
+  r.disksnone.hidden = disks.length > 0;
+
+  // power
+  const b = s.battery;
+  r.powermod.hidden = !b;
+  if (b) {
+    const bsev = b.plugged ? "" : b.pct <= 10 ? "critical" : b.pct <= 20 ? "warning" : "";
+    setSeg(r.battbar, b.pct, bsev, "Battery");
+    setText(r.battpct, `${b.pct}%`);
+    setText(r.battsrc, `${bsev ? rowTag(bsev).replace("HIGH", "LOW") + " · " : ""}${b.plugged ? "EXTERNAL POWER" : "ON INTERNAL BATTERY"}`);
+  }
+
+  // cooling
+  const fans = s.fans || [];
+  syncList(r.fans, fans, (f, i) => `${f.chip}|${f.label}|${i}`, makeRotor, (n, f) => setRotor(n, f, lost));
+  r.fansnone.hidden = fans.length > 0;
+
+  // thermal
+  const temps = s.temps || [];
+  const trow = (n, t) => {
+    const sev = sevTemp(t.c, t.high, t.crit);
+    setRow(n, { name: `${t.chip} ${t.label}`, pct: t.c / (t.crit || 100) * 100, fig: `${fmtNum(t.c, 1)} °C`, sev, tag: rowTag(sev, true),
+      title: `${t.chip} ${t.label}${t.high ? ` · high ${t.high} °C` : ""}${t.crit ? ` · crit ${t.crit} °C` : " · bar scaled to 100 °C"}` });
+  };
+  syncList(r.temps, temps.slice(0, TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i}`, meterRow, trow);
+  syncList(r.tempsmore, temps.slice(TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i + TEMPS_SHOWN}`, meterRow, trow);
+  r.tempsmored.hidden = temps.length <= TEMPS_SHOWN;
+  setText(r.tempsmores, `+${temps.length - TEMPS_SHOWN} MORE SENSORS`);
+  setText(r.tempsaux, temps.length ? `${temps.length} SENSORS · BAR 0 → CRIT LIMIT` : "");
+  r.tempsnone.hidden = temps.length > 0;
+  setText(r.tempsnone, s.sensor_source ? `NO SIGNAL · ${s.sensor_source}` : "NO THERMAL SENSORS REPORTED");
+
+  // gpu
+  syncList(r.gpus, s.gpus || [], (g, i) => `${g.name}|${i}`, makeGpu, setGpu);
+
+  // i/o (log scale: these span six orders of magnitude)
+  [["DISK READ", io.disk_read_bps], ["DISK WRITE", io.disk_write_bps], ["NET DOWN", io.net_rx_bps], ["NET UP", io.net_tx_bps]]
+    .forEach(([name, v], i) => setRow(u.io[i], { name, pct: logPct(v), fig: v == null ? "NO SIGNAL" : fmtRate(v), title: `${name} (bar on a log scale, 1 KB/s to 1 GB/s)` }));
+
+  // waveforms
+  u.scopeLoad.set(hist, h.name);
+  u.scopeTemp.set(hist, h.name);
+
+  // proxmox
+  const pve = s.proxmox;
+  r.pve.hidden = !pve;
+  if (pve) {
+    const g = pve.guests || [], run = g.filter(x => x.status === "running"), stop = g.filter(x => x.status !== "running");
+    r.pvenote.hidden = !(pve.error || !g.length);
+    setText(r.pvenote, pve.error ? `SUBUNIT LINK ERROR · ${pve.error}` : "NO VMS OR CONTAINERS");
+    setText(r.pveaux, pve.error ? "" : `${run.length} OF ${g.length} ACTIVE · BAR = MEMORY`);
+    syncList(r.guests, run, x => x.vmid, guestRow, setGuest);
+    syncList(r.stopped, stop, x => x.vmid, guestRow, setGuest);
+    r.stoppedd.hidden = !stop.length;
+    setText(r.stoppeds, `${stop.length} ON STANDBY`);
+    const st = pve.storage || [];
+    r.pvestmod.hidden = !st.length;
+    syncList(r.pvest, st, x => x.name, meterRow, (n, x) => {
+      const sev = sevPct(x.pct, 80, 90, 95);
+      setRow(n, { name: x.name, title: `${x.name} (${x.kind}${x.shared ? ", shared" : ""})`, pct: x.pct, sev, tag: rowTag(sev), fig: `${fmtBytes(x.free)} free / ${fmtBytes(x.total)}` });
+    });
+  }
+}
+
+// ---------- ticker: the same readings, scrolling
+let tickLen = -1;
+function tickerText(hosts) {
+  return hosts.map(h => {
+    const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, name = h.name.toUpperCase();
+    if (!h.online) return `${name} ▸ 信号途絶 SIGNAL LOST · LAST CONTACT ${ago(h.age_s).toUpperCase()}`;
+    const parts = [`LOAD ${fmtNum(c.usage_pct, 1).padStart(5)}%`, `CLOCK ${fmtGHz(c.freq_mhz_avg)} GHz`];
+    if (s.cpu_temp_c != null) parts.push(`CORE ${fmtNum(s.cpu_temp_c, 1).padStart(5)} °C`);
+    parts.push(`MEM ${fmtNum(m.pct, 1).padStart(5)}%`);
+    const f = (s.fans || []).find(f => f.rpm != null);
+    if (f) parts.push(`ROTOR ${String(f.rpm).padStart(5)} RPM`);
+    const a = assess(s);
+    if (a.level) parts.push(`${LEVELS[a.level].icon} ${a.issues[0].text}`);
+    return `${name} ▸ ${parts.join(" · ")}`;
+  }).join("     ◆     ") + "     ◆     ";
+}
+function updateTicker(hosts) {
+  const track = $("#ticker"), [a, b] = track.children;
+  const base = frozenAll && lastOk ? `■ UPLINK LOST · READINGS FROZEN AT ${clockStr(new Date(lastOk))} · RETRYING     ◆     `
+    : hosts.length ? tickerText(hosts) : "AWAITING UNITS     ◆     ";
+  let reps = 1, txt = base;
+  a.textContent = txt;
+  while (a.offsetWidth < innerWidth && reps < 30) { reps++; txt = base.repeat(reps); a.textContent = txt; }
+  b.textContent = txt;
+  if (txt.length !== tickLen) { tickLen = txt.length; track.style.animationDuration = Math.max(20, a.offsetWidth / 60) + "s"; }
+}
+
+// ---------- render / poll
+function render() {
+  if (!lastData) return;
+  const hosts = lastData.hosts;
+  $("#empty").hidden = hosts.length > 0;
+  setText($("#empty-cmd"), `python3 hwreport.py --server ${location.origin}`);
+  syncList($("#units"), hosts, h => h.name, h => createUnit(h.name).root, (n, h) => updateUnit(n._u, h));
+
+  const on = hosts.filter(h => h.online);
+  setText($("#t-online"), `${on.length}/${hosts.length}`);
+  const pveHosts = on.filter(h => h.snap && h.snap.proxmox && h.snap.proxmox.guests);
+  $("#ts-sub").hidden = !pveHosts.length;
+  setText($("#t-sub"), pveHosts.flatMap(h => h.snap.proxmox.guests).filter(x => x.status === "running").length);
+  let worst = "";
+  for (const h of on) { const l = assess(h.snap || {}).level; if (RANK[l] > RANK[worst]) worst = l; }
+  const board = $("#t-board");
+  const boardLevel = frozenAll ? "lost" : worst || (on.length < hosts.length ? "lost" : "");
+  setText(board, frozenAll ? "◌ NO UPLINK" : worst ? `${LEVELS[worst].icon} ${LEVELS[worst].word}` : on.length < hosts.length ? "◌ UNIT LOST" : "● NOMINAL");
+  board.dataset.level = boardLevel; board.classList.toggle("ok", !boardLevel);
+  updateTicker(hosts);
+}
+
+function updateUplink() {
+  frozenAll = !lastOk || Date.now() - lastOk > POLL_MS * 3;
+  document.body.classList.toggle("frozen", frozenAll && !!lastData);
+  const up = $("#t-uplink");
+  setText(up, frozenAll ? (lastOk ? "LOST" : "…") : "LIVE");
+  up.classList.toggle("ok", !frozenAll); up.dataset.level = frozenAll && lastOk ? "critical" : "";
+  $("#alarm").hidden = !(frozenAll && lastOk);
+  if (frozenAll && lastOk) {
+    const since = fmtDur((Date.now() - lastOk) / 1000).toUpperCase();
+    setText($("#alarm-text"), `■ UPLINK LOST · DISPLAY FROZEN AT ${clockStr(new Date(lastOk))} (${since} AGO) · RETRYING`);
+    for (const n of $("#units").children) setText(n._u.r.sync, `◌ NO UPLINK FOR ${since} · READINGS FROZEN`);
+  }
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/api/hosts", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    lastData = await res.json(); lastOk = Date.now();
+    updateUplink(); render();
+  } catch (e) {
+    updateUplink();
+    if (!lastData) setText($("#t-board"), "CONNECTING");
+    else render();
+  }
+  setTimeout(poll, POLL_MS);
+}
+setInterval(() => { setText($("#t-clock"), clockStr(new Date())); updateUplink(); }, 1000);
+setText($("#t-clock"), clockStr(new Date()));
+addEventListener("resize", () => { tickLen = -1; if (lastData) updateTicker(lastData.hosts); });
+poll();
+</script>
+</body>
+</html>

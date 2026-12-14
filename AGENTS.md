@@ -22,6 +22,9 @@ Live hardware stats from every Linux machine on the home network, on one dashboa
 
 - `reporter/hwreport.py`: the reporter, one per machine (`--proxmox` on the Proxmox host).
 - `server/hwdash_server.py` and `server/static/index.html`: the server and dashboard.
+- `server/static/bridge.html`: the Bridge view at `/bridge`, a stylized retro-anime gauge display of
+  the same `/api/hosts` data. Every gauge, digit and rotor must come from a real reported field;
+  missing values read as "no signal", never as zero.
 - `deploy/`: `install.sh`, systemd units, `hwdash.env.example`.
 - `docs/reporter-setup.md`: the reporter setup guide.
 

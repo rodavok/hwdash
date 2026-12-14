@@ -27,6 +27,7 @@ A machine that stops reporting turns grey ("Offline · 3m ago") after about 10 s
 reporter/hwreport.py      the reporter (one file)
 server/hwdash_server.py   the server (one file)
 server/static/index.html  the dashboard page
+server/static/bridge.html the Bridge view: a stylized gauge display of the same data, at /bridge
 deploy/                   install.sh, systemd units, hwdash.env.example,
                           hwdash-reporter-proxmox.conf (root drop-in for --proxmox)
 ```

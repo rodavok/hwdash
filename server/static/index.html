@@ -50,6 +50,7 @@ header h1 { font-size: 18px; margin: 0; font-weight: 600; }
   font: inherit; color: var(--text-primary); background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
+a.btn { text-decoration: none; }
 .btn[aria-pressed="true"] { background: var(--series-1); color: #fff; border-color: transparent; }
 .btn-group { display: inline-flex; gap: 4px; }
 main { padding: 20px 24px 40px; }
@@ -139,6 +140,7 @@ th:first-child, td:first-child { text-align: left; }
     <button class="btn" id="v-table" aria-pressed="false">Table</button>
   </div>
   <button class="btn" id="theme" title="Toggle light/dark">Theme</button>
+  <a class="btn" href="/bridge" title="Stylized full-screen view of the same live data">Bridge view</a>
 </header>
 <main id="main"></main>
 <div id="tip" role="status"></div>
