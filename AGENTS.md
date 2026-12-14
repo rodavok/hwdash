@@ -22,9 +22,13 @@ Live hardware stats from every Linux machine on the home network, on one dashboa
 
 - `reporter/hwreport.py`: the reporter, one per machine (`--proxmox` on the Proxmox host).
 - `server/hwdash_server.py` and `server/static/index.html`: the server and dashboard.
-- `server/static/bridge.html`: the Bridge view at `/bridge`, a stylized retro-anime gauge display of
+- `server/static/bridge.html`: the Bridge view at `/bridge`, a stylized retro-futuristic display of
   the same `/api/hosts` data. Every gauge, digit and rotor must come from a real reported field;
-  missing values read as "no signal", never as zero.
+  missing values read as "no signal", never as zero. Text there gives readings, scales and alerts
+  only: nothing that restates what a visual already shows. No decorative foreign-language text: CJK
+  appears only as the own name of a maker actually from China, Taiwan, Korea or Japan (`MAKERS`).
+  It must work on any reporter: test with fixtures that have no GPU, no battery, no clock or no
+  topology, not just this laptop.
 - `deploy/`: `install.sh`, systemd units, `hwdash.env.example`.
 - `docs/reporter-setup.md`: the reporter setup guide.
 

@@ -82,12 +82,8 @@ body::after {
   padding: 10px 20px 12px; background: #000; border-bottom: 1px solid var(--frame-dim);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
-.emblem { width: 38px; height: 38px; flex: none; }
-.emblem polygon { fill: none; stroke: var(--frame); stroke-width: 2; }
-.emblem path { fill: var(--frame); }
 .brand-name { font: 900 26px/1 var(--f-head); letter-spacing: .06em; color: #c9c0e6; }
 .brand-sub { font-size: 10px; letter-spacing: .32em; color: var(--text-dim); margin-top: 3px; }
-.brand-sub .ja { font-family: var(--f-head); letter-spacing: .12em; color: var(--frame); margin-right: 8px; }
 .top-stats { display: flex; gap: 10px 26px; flex-wrap: wrap; flex: 1; }
 .ts .k { display: block; font-size: 9px; letter-spacing: .26em; color: var(--text-dim); }
 .ts b { font: 700 21px/1.1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--data); }
@@ -137,7 +133,6 @@ body::after {
   writing-mode: vertical-rl; display: flex; gap: 6px; padding: 8px 3px; border: 1px solid var(--frame-dim); color: var(--frame);
   font: 700 10px/1 var(--f-label); letter-spacing: .3em; align-self: stretch;
 }
-.u-tag .ja { font-family: var(--f-head); letter-spacing: .1em; }
 .u-id { min-width: 0; }
 .u-name { margin: 0; overflow: hidden; }
 .u-name span {
@@ -157,13 +152,12 @@ body::after {
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; white-space: nowrap;
   font: 700 12px/1 var(--f-label); letter-spacing: .16em; color: var(--lv); border: 1px solid var(--lv);
 }
-.chip .ja { font: 900 13px/1 var(--f-head); letter-spacing: .06em; }
 .unit[data-level="warning"] .chip, .unit[data-level="serious"] .chip { background: var(--lv); color: #000; }
 .unit[data-level="critical"] .chip {
   color: #fff; background: repeating-linear-gradient(-45deg, var(--lv) 0 9px, #000 9px 18px);
   background-size: 25.46px 25.46px; animation: stripes 1.2s linear infinite;
 }
-.unit[data-level="critical"] .chip b, .unit[data-level="critical"] .chip .ja { background: #000; padding: 2px 4px; }
+.unit[data-level="critical"] .chip b { background: #000; padding: 2px 4px; }
 .unit[data-level="lost"] .chip { color: var(--lost); border-style: dashed; }
 @keyframes stripes { to { background-position: 25.46px 0; } }
 .u-reason {
@@ -181,9 +175,7 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
   background: repeating-linear-gradient(-45deg, rgba(109,100,144,.28) 0 16px, #000 16px 32px);
   border-top: 1px solid var(--lost); border-bottom: 1px solid var(--lost); color: var(--lost);
 }
-.lost-banner b, .lost-banner span { background: #000; padding: 4px 10px; }
-.lost-banner b { font: 900 26px/1 var(--f-head); letter-spacing: .1em; }
-.lost-banner span { font: 700 16px/1 var(--f-label); letter-spacing: .35em; }
+.lost-banner b { background: #000; padding: 4px 10px; font: 900 26px/1 var(--f-head); letter-spacing: .12em; }
 .unit.lost .lost-banner { display: flex; }
 
 /* ---------- modules */
@@ -193,14 +185,14 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
   font: 700 11px/1.2 var(--f-label); letter-spacing: .24em; color: var(--frame);
 }
 .mod h3::before { content: ""; width: 5px; height: 10px; background: var(--frame); transform: skewX(-20deg); }
-.mod h3 .ja { font: 400 11px/1 var(--f-head); color: var(--text-dim); letter-spacing: .1em; }
+/* a maker's own name, only for makers from China, Taiwan, Korea or Japan; the browser picks the font by lang */
+.native { font: 400 1em/1 sans-serif; letter-spacing: 0; color: var(--text-dim); }
 .mod h3::after { content: ""; order: 1; flex: 1 1 30px; height: 1px; background: linear-gradient(90deg, var(--frame-dim), transparent); }
 .mod h3 .aux { order: 2; font-weight: 400; color: var(--text-dim); letter-spacing: .08em; font-size: 10px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
 @container (min-width: 780px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .note { font-size: 11px; letter-spacing: .12em; color: var(--lost); padding: 6px 0; }
 .note::before { content: "◌ "; }
-.legend { font-size: 10px; color: var(--text-dim); letter-spacing: .06em; margin-top: 6px; }
 
 /* dials */
 .dials { display: grid; grid-template-columns: repeat(3, minmax(0, 290px)); justify-content: space-evenly; gap: 4px; margin-top: 10px; }
@@ -229,7 +221,6 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
 .dial .val .u { font-size: 15px; fill: var(--text-dim); }
 .dial .sub { font: 9.5px var(--f-label); fill: var(--text-dim); letter-spacing: .1em; text-anchor: middle; }
 .dial .ttl { font: 700 12px var(--f-label); letter-spacing: .26em; fill: var(--frame); text-anchor: middle; }
-.dial .ttl .ja { font: 400 12px var(--f-head); letter-spacing: .1em; fill: var(--text-dim); }
 .dial[data-sev="warning"] .val, .dial[data-sev="warning"] .sub { fill: var(--warning); }
 .dial[data-sev="serious"] .val, .dial[data-sev="serious"] .sub { fill: var(--serious); }
 .dial[data-sev="critical"] .val, .dial[data-sev="critical"] .sub { fill: var(--critical); }
@@ -366,8 +357,6 @@ body.frozen .u-time [data-r="sync"] { color: var(--critical); }
 .gpu-grid .gd { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); gap: 6px; }
 .gside { display: grid; gap: 8px; min-width: 0; }
 .gside .prow { margin-top: 0; }
-.gmem { font-size: 10.5px; color: var(--text-dim); letter-spacing: .05em; }
-.gmem b { color: var(--gpu); font-weight: 400; }
 @container (min-width: 620px) { .gpu-grid { grid-template-columns: 340px minmax(0, 1fr); } }
 
 /* waveform scopes */
@@ -443,13 +432,9 @@ body.frozen .ticker-track { color: var(--critical); }
 <body>
 <header class="top">
   <div class="brand">
-    <svg class="emblem" viewBox="0 0 40 40" aria-hidden="true">
-      <polygon points="20,2 36,11 36,29 20,38 4,29 4,11"/>
-      <path d="M13 12h4v6h6v-6h4v16h-4v-6h-6v6h-4z"/>
-    </svg>
     <div>
       <div class="brand-name">HWDASH</div>
-      <div class="brand-sub"><span class="ja" aria-hidden="true">機体状況監視</span>UNIT MONITOR · BRIDGE</div>
+      <div class="brand-sub">UNIT MONITOR · BRIDGE</div>
     </div>
   </div>
   <div class="top-stats">
@@ -462,7 +447,7 @@ body.frozen .ticker-track { color: var(--critical); }
   <a class="btn" href="/">STANDARD VIEW</a>
 </header>
 <div class="alarm" id="alarm" role="alert" hidden><span id="alarm-text"></span></div>
-<div class="empty" id="empty" hidden><b><span lang="ja">待機中</span> NO UNITS</b>No computer is reporting yet. On each machine run<br><br><code id="empty-cmd"></code></div>
+<div class="empty" id="empty" hidden><b>NO UNITS</b>No computer is reporting yet. On each machine run<br><br><code id="empty-cmd"></code></div>
 <main class="units" id="units"></main>
 <footer class="ticker" aria-hidden="true">
   <div class="ticker-label">LIVE</div>
@@ -518,11 +503,11 @@ const TEMP_ZONES = [{ from: 75, to: 85, sev: "warning" }, { from: 85, to: 97, se
 const RANK = { "": 0, warning: 1, serious: 2, critical: 3 };
 const SEV_COLOR = { warning: "var(--warning)", serious: "var(--serious)", critical: "var(--critical)" };
 const LEVELS = {
-  "":       { word: "NOMINAL",     ja: "正常",     icon: "●" },
-  warning:  { word: "CAUTION",     ja: "注意",     icon: "▲" },
-  serious:  { word: "WARNING",     ja: "警告",     icon: "▲" },
-  critical: { word: "CRITICAL",    ja: "危険",     icon: "■" },
-  lost:     { word: "SIGNAL LOST", ja: "信号途絶", icon: "◌" },
+  "":       { word: "NOMINAL",     icon: "●" },
+  warning:  { word: "CAUTION",     icon: "▲" },
+  serious:  { word: "WARNING",     icon: "▲" },
+  critical: { word: "CRITICAL",    icon: "■" },
+  lost:     { word: "SIGNAL LOST", icon: "◌" },
 };
 const rowTag = (sev, temp) => !sev ? "" : sev === "warning" ? "▲ HIGH" : sev === "serious" ? (temp ? "▲ HOT" : "▲ V.HIGH") : "■ CRIT";
 const batSev = b => !b || b.plugged ? "" : b.pct <= 10 ? "critical" : b.pct <= 20 ? "warning" : "";
@@ -610,8 +595,29 @@ function meterRow() {
   r.replaceChild(segbar(24), r.children[1]);
   return r;
 }
-function setRow(r, { name, title, pct, fig, sev = "", tag = "" }) {
-  setText(r.children[0], name); r.title = title || name; r.dataset.sev = sev;
+// Sensor chip makers from China, Taiwan, Korea or Japan, keyed by Linux hwmon chip name. Their own name
+// is shown beside the chip; no other text on this page uses CJK.
+const MAKERS = [
+  [/^thinkpad/i, "联想", "zh-Hans", "Lenovo"], [/^huawei/i, "华为", "zh-Hans", "Huawei"],
+  [/^nct\d/i, "新唐", "zh-Hant", "Nuvoton"], [/^it8\d/i, "聯陽", "zh-Hant", "ITE"], [/^asus/i, "華碩", "zh-Hant", "ASUS"],
+  [/^gigabyte/i, "技嘉", "zh-Hant", "Gigabyte"], [/^msi/i, "微星", "zh-Hant", "MSI"], [/^acer/i, "宏碁", "zh-Hant", "Acer"],
+  [/^samsung/i, "삼성", "ko", "Samsung"], [/^toshiba/i, "東芝", "ja", "Toshiba"],
+];
+const makerOf = chip => { const m = MAKERS.find(([re]) => re.test(chip || "")); return m ? { text: m[1], lang: m[2], en: m[3] } : null; };
+// Writes `before`, the chip maker's own name (if it has one and `show`), then `after`; rebuilds only on change.
+function setWithMaker(el, before, chip, after = "", show = true) {
+  const mk = show ? makerOf(chip) : null, key = `${before}|${mk ? mk.text : ""}|${after}`;
+  if (el._k === key) return;
+  el._k = key;
+  if (!mk) { el.textContent = before + after; return; }
+  const sp = document.createElement("span");
+  sp.className = "native"; sp.lang = mk.lang; sp.title = mk.en; sp.textContent = mk.text;
+  el.replaceChildren(before + " ", sp, after);
+}
+function setRow(r, { name, title, pct, fig, sev = "", tag = "", maker = null }) {
+  if (maker) setWithMaker(r.children[0], maker.before, maker.chip, maker.after, maker.show);
+  else { r.children[0]._k = null; setText(r.children[0], name); }
+  r.title = title || name; r.dataset.sev = sev;
   setSeg(r.children[1], pct, sev, name);
   setText(r.querySelector(".mtag"), tag); setText(r.querySelector(".mval"), fig);
 }
@@ -619,7 +625,7 @@ function setRow(r, { name, title, pct, fig, sev = "", tag = "" }) {
 // ---------- dial: 240° sweep, LED segments, a pointer that eases to each new reading,
 // an optional hollow marker (peak in the history window, or fastest core).
 function makeDial(o) {
-  const { title, ja, min, max, majors, minor, unit, fmt, zones = [], segs = 40, tickFmt = v => String(v) } = o;
+  const { title, min, max, majors, minor, unit, fmt, zones = [], segs = 40, tickFmt = v => String(v) } = o;
   const C = 110, A0 = -120, A1 = 120;
   const ang = v => A0 + (A1 - A0) * clamp((v - min) / (max - min), 0, 1);
   const zoneOf = v => { let z = ""; for (const zz of zones) if (v >= zz.from) z = zz.sev; return z; };
@@ -652,8 +658,8 @@ function makeDial(o) {
   const val = S("text", { x: C, y: 120, class: "val" }), vNum = S("tspan"), vUnit = S("tspan", { class: "u", dx: "2" });
   val.append(vNum, vUnit);
   const sub = S("text", { x: C, y: 154, class: "sub" });
-  const ttl = S("text", { x: C, y: 184, class: "ttl" }), tJa = S("tspan", { class: "ja" }), tEn = S("tspan", { dx: "6" });
-  tJa.textContent = ja; tEn.textContent = title; ttl.append(tJa, tEn);
+  const ttl = S("text", { x: C, y: 184, class: "ttl" });
+  ttl.textContent = title;
   svg.append(val, sub, ttl);
   el.append(svg);
   ptr.style.transform = `rotate(${A0}deg)`;
@@ -696,19 +702,21 @@ function makeLane(kind = "") {
   return n;
 }
 function setLane(n, { label, mhz, busy, fig, sub = "", title, frozen }) {
-  const has = mhz > 0, L = n._lane, P = has ? LANE_PX_PER_GHZ * 1000 / mhz : 0;
+  // No clock reading (common in VMs and containers): a flat, still line, but the busy share still lights it.
+  const clock = mhz > 0, hasBusy = busy != null, any = clock || hasBusy, L = n._lane;
+  const P = clock ? LANE_PX_PER_GHZ * 1000 / mhz : 0, key = clock ? P : -1;
   L.frozen = frozen;
-  if (Math.abs(P - L.P) > 0.01) {
-    L.P = P; L.phase = P ? L.phase % P : 0;
-    const d = P ? `M0 2H${(P / 2).toFixed(2)}V12H${P.toFixed(2)}V2` : "";
-    for (const p of n._pats) { p.setAttribute("width", P ? P.toFixed(3) : 1); p.firstChild.setAttribute("d", d); }
+  if (L.key == null || Math.abs(key - L.key) > 0.01) {
+    L.key = key; L.P = P; L.phase = P ? L.phase % P : 0;
+    const d = clock ? `M0 2H${(P / 2).toFixed(2)}V12H${P.toFixed(2)}V2` : "M0 7H12";
+    for (const p of n._pats) { p.setAttribute("width", clock ? P.toFixed(3) : 12); p.removeAttribute("patternTransform"); p.firstChild.setAttribute("d", d); }
   }
-  n.querySelector(".rl").setAttribute("width", has && busy != null ? `${clamp(busy, 0, 100).toFixed(1)}%` : "0");
-  n.classList.toggle("nosig", !has);
+  n.querySelector(".rl").setAttribute("width", hasBusy ? `${clamp(busy, 0, 100).toFixed(1)}%` : "0");
+  n.classList.toggle("nosig", !any);
   setText(n.children[0], label);
   const f = n.children[2];
-  if (f.firstChild && f.firstChild.nodeType === 3 && f.childNodes.length === 2) { setText(f.firstChild, has ? fig : "NO SIGNAL"); setText(f.lastChild, has ? sub : ""); }
-  else { f.replaceChildren(has ? fig : "NO SIGNAL", document.createElement("small")); setText(f.lastChild, has ? sub : ""); }
+  if (!(f.firstChild && f.firstChild.nodeType === 3 && f.childNodes.length === 2)) f.replaceChildren("", document.createElement("small"));
+  setText(f.firstChild, any ? fig : "NO SIGNAL"); setText(f.lastChild, any ? sub : "");
   n.title = title;
 }
 
@@ -782,8 +790,7 @@ function setQueue(n, la, threads) {
   m15.classList.toggle("l", p15 <= p5 && p15 > 4); m5.classList.toggle("l", p5 < p15 && p5 > 4);
   const over = l1 - threads, sev = over > threads * 0.5 ? "serious" : over > 0 ? "warning" : "";
   const q = n.querySelector(".qtext"); q.dataset.sev = sev;
-  setText(q, `${fmtNum(l1, 2)} TASKS WANT A CPU (1-MIN AVG) · ${threads} CAN RUN AT ONCE` +
-    (over > 0 ? ` · ▲ ${fmtNum(over, 1)} WAITING` : ` · ${fmtNum(threads - l1, 1)} SEATS FREE`) +
+  setText(q, `${fmtNum(l1, 2)} TASKS · ${threads} SEATS` + (over > 0 ? ` · ▲ ${fmtNum(over, 1)} WAITING` : "") +
     (k > 1 ? ` · 1 SLOT = ${k} SEATS` : "") + (peak > capTasks ? ` · QUEUE LONGER THAN SHOWN` : ""));
   n.title = "Linux load average: tasks running or waiting to run, plus tasks blocked on disk I/O. Ticks mark the 5- and 15-minute averages.";
 }
@@ -849,7 +856,7 @@ function setBattery(n, b, frozen) {
   setText($(".bstate", n), [sev ? rowTag(sev).replace("HIGH", "LOW") : "", word, watts != null ? `${fmtNum(watts, 1)} W` : "",
     b.secs_left ? `${fmtDur(b.secs_left).toUpperCase()} LEFT` : ""].filter(Boolean).join(" · "));
   setText($(".benergy", n), b.energy_now_wh && b.energy_full_wh ? `${fmtNum(b.energy_now_wh, 1)} / ${fmtNum(b.energy_full_wh, 1)} Wh` : "");
-  setText($(".bhealth", n), [b.energy_design_wh && b.energy_full_wh ? `HOLDS ${Math.round(usable * 100)}% OF ITS ${fmtNum(b.energy_design_wh, 1)} Wh DESIGN` : "",
+  setText($(".bhealth", n), [b.energy_design_wh && b.energy_full_wh ? `${Math.round(usable * 100)}% OF ${fmtNum(b.energy_design_wh, 1)} Wh DESIGN` : "",
     b.cycles ? `${b.cycles} CYCLES` : ""].filter(Boolean).join(" · "));
   n.title = "Battery. Outline = design capacity; hatched = capacity lost to wear; fill = charge now. Packets: 5 J each, density = watts.";
 }
@@ -881,7 +888,7 @@ function setRotor(n, f, frozen) {
   n.title = `${f.chip} ${f.label} · ` + (hasRpm ? `rotor drawn at 1/${ROTOR_SLOW} of measured RPM` : dutyOnly ? "duty only, no RPM sensor: rotor not animated" : "no reading");
   setText(n.querySelector(".rname"), f.label);
   setText(n.querySelector(".rval"), nosig ? "NO SIGNAL" : hasRpm ? (f.rpm === 0 ? "STOPPED" : `${f.rpm.toLocaleString()} RPM`) : `${f.pct}% DUTY`);
-  setText(n.querySelector(".rsub"), hasRpm && f.pct != null ? `${f.pct}% DUTY · ${f.chip}` : dutyOnly ? `NO RPM SENSOR · ${f.chip}` : f.chip);
+  setWithMaker(n.querySelector(".rsub"), hasRpm && f.pct != null ? `${f.pct}% DUTY · ${f.chip}` : dutyOnly ? `NO RPM SENSOR · ${f.chip}` : f.chip, f.chip);
 }
 
 // ---------- waveform scope (one series per scope; hover for any sample)
@@ -933,18 +940,18 @@ document.addEventListener("mousemove", ev => {
 
 // ---------- gpu, proxmox guest
 function makeGpu() {
-  const n = frag(`<section class="mod"><h3>GPU <span class="ja">映像演算</span><span class="aux"></span></h3><div class="gpu-grid"><div class="gd"></div>` +
-    `<div class="gside"><div class="gclock"></div><div class="gpow"></div><div class="gcap mlist"></div><div class="gmem"></div><div class="gfan mlist"></div></div></div></section>`);
-  n._load = makeDial({ title: "BUSY", ja: "稼働", min: 0, max: 100, majors: [0, 50, 100], minor: 10, unit: "%", fmt: v => fmtNum(v, 0), segs: 30 });
-  n._temp = makeDial({ title: "TEMP", ja: "温度", min: 20, max: 100, majors: [20, 60, 100], minor: 10, unit: "°C", fmt: v => fmtNum(v, 0), zones: TEMP_ZONES, segs: 30 });
+  const n = frag(`<section class="mod"><h3>GPU<span class="aux"></span></h3><div class="gpu-grid"><div class="gd"></div>` +
+    `<div class="gside"><div class="gclock"></div><div class="gpow"></div><div class="gcap mlist"></div><div class="gfan mlist"></div></div></div></section>`);
+  n._load = makeDial({ title: "BUSY", min: 0, max: 100, majors: [0, 50, 100], minor: 10, unit: "%", fmt: v => fmtNum(v, 0), segs: 30 });
+  n._temp = makeDial({ title: "TEMP", min: 20, max: 100, majors: [20, 60, 100], minor: 10, unit: "°C", fmt: v => fmtNum(v, 0), zones: TEMP_ZONES, segs: 30 });
   $(".gd", n).append(n._load.el, n._temp.el);
   n._lane = makeLane("gpu"); $(".gclock", n).append(n._lane);
   n._pow = makePowerRow(); $(".gpow", n).append(n._pow);
   return n;
 }
 function setGpu(n, g, lost) {
-  setText($(".aux", n), `${g.name}${g.integrated ? " · INTEGRATED IN THE CPU PACKAGE" : ""}`);
-  n._load.set(g.util_pct, { sub: "SHARE OF TIME BUSY" });
+  setText($(".aux", n), `${g.name}${g.integrated ? " · INTEGRATED" : ""}`);
+  n._load.set(g.util_pct);
   const ts = sevTemp(g.temp_c);
   n._temp.set(g.temp_c, { sev: ts, sub: ts ? rowTag(ts, true) : "" });
   setLane(n._lane, { label: "CLK", mhz: g.clock_mhz, busy: g.util_pct, frozen: lost,
@@ -953,18 +960,12 @@ function setGpu(n, g, lost) {
   // Power: on an APU the sensor measures the whole package (CPU included), so it lives in POWER instead.
   const gp = $(".gpow", n), discretePower = !g.integrated && g.power_w != null;
   gp.hidden = !discretePower;
-  if (discretePower) setPowerRow(n._pow, { name: "BOARD POWER", sub: [g.power_label && `SENSOR ${g.power_label}`, "● = 5 J, SAME SCALE AS POWER"].filter(Boolean).join(" · "),
+  if (discretePower) setPowerRow(n._pow, { name: "BOARD POWER", sub: "● = 5 J",
     watts: g.power_w, frozen: lost, title: "Power drawn by the whole graphics card. Each packet is 5 J; packets per second × 5 = watts." });
   const capPct = discretePower && g.power_cap_w ? g.power_w / g.power_cap_w * 100 : null;
   const caps = capPct != null ? [{ k: "cap", name: "POWER LIMIT", pct: capPct, fig: `${fmtNum(capPct)}% OF ${fmtNum(g.power_cap_w)} W`,
     title: "Board power as a share of the card's power limit. At 100% the card lowers its clock to stay under it." }] : [];
   syncList($(".gcap", n), caps, x => x.k, meterRow, (r, x) => setRow(r, x));
-  const gm = $(".gmem", n);
-  if (g.mem_total) {
-    gm.replaceChildren(g.integrated ? "MEMORY: " : "VRAM: ", Object.assign(document.createElement("b"), { textContent: `${fmtBytes(g.mem_used)} / ${fmtBytes(g.mem_total)}` }),
-      g.integrated ? " carved out of system RAM" + (g.gtt_used ? `, plus ${fmtBytes(g.gtt_used)} borrowed` : "") + " · see MEMORY MAP" : " on the card · see MEMORY MAP");
-  } else gm.replaceChildren();
-  if (g.integrated && g.power_w != null) gm.append(document.createElement("br"), "POWER: measured for the whole APU (CPU + GPU) · see POWER");
   const fans = g.fan_pct != null ? [{ k: "fan", name: "FAN DUTY", pct: g.fan_pct, fig: `${fmtNum(g.fan_pct)}%` }] : [];
   syncList($(".gfan", n), fans, x => x.k, meterRow, (r, x) => setRow(r, x));
 }
@@ -985,50 +986,49 @@ function setGuest(r, x) {
 // ---------- unit panel: built once per machine, then updated in place
 const UNIT_HTML = `
 <div class="u-head">
-  <div class="u-tag" aria-hidden="true"><span>UNIT</span><span class="ja">機体</span></div>
+  <div class="u-tag" aria-hidden="true"><span>UNIT</span></div>
   <div class="u-id">
     <h2 class="u-name"><span data-r="name"></span></h2>
     <div class="u-meta" data-r="meta"></div>
     <div class="u-meta u-time"><span data-r="uptime"></span><span data-r="sync"></span></div>
   </div>
   <div class="u-side">
-    <div class="chip"><span class="ja" data-r="chipja" aria-hidden="true"></span><b data-r="chip"></b></div>
+    <div class="chip"><b data-r="chip"></b></div>
     <button class="btn small" data-r="remove" hidden>REMOVE UNIT</button>
   </div>
 </div>
 <div class="u-reason" data-r="reason"></div>
 <div class="u-body">
   <div class="dials" data-r="dials"></div>
-  <section class="mod" data-r="lanesmod"><h3>CLOCK LANES <span class="ja">演算核</span><span class="aux" data-r="lanesaux"></span></h3>
-    <div class="lanes" data-r="lanes"></div>
-    <div class="legend">Each lane is one hardware thread, grouped by physical core. The wave is its clock signal: one pulse per tick, 30 px apart at 1 GHz, so a faster clock packs pulses tighter (shown about 1.7 billion times slower). The lit part is the share of the last sample the thread spent working.</div></section>
-  <section class="mod" data-r="queuemod"><h3>RUN QUEUE <span class="ja">待ち行列</span><span class="aux">LOAD AVERAGE · ONE SEAT PER HARDWARE THREAD</span></h3><div data-r="queue"></div></section>
-  <section class="mod"><h3>MEMORY MAP <span class="ja">記憶配置</span><span class="aux" data-r="memaux"></span></h3><div data-r="pools"></div></section>
-  <section class="mod" data-r="powermod" hidden><h3>POWER <span class="ja">電源</span><span class="aux">● = 5 J · PACKETS PER SECOND × 5 = WATTS · HEAVY DRAW RUNS IN PARALLEL STREAMS</span></h3><div data-r="battery"></div><div data-r="pkg"></div></section>
+  <section class="mod" data-r="lanesmod"><h3>CLOCK LANES<span class="aux" data-r="lanesaux"></span></h3>
+    <div class="lanes" data-r="lanes"></div></section>
+  <section class="mod" data-r="queuemod"><h3>RUN QUEUE<span class="aux">1-MIN LOAD AVERAGE</span></h3><div data-r="queue"></div></section>
+  <section class="mod"><h3>MEMORY MAP<span class="aux" data-r="memaux"></span></h3><div data-r="pools"></div></section>
+  <section class="mod" data-r="powermod" hidden><h3>POWER<span class="aux">● = 5 J</span></h3><div data-r="battery"></div><div data-r="pkg"></div></section>
   <div class="cols">
     <div>
-      <section class="mod"><h3>STORAGE <span class="ja">記録装置</span></h3><div class="mlist" data-r="disks"></div><div class="note" data-r="disksnone" hidden>NO STORAGE TELEMETRY</div></section>
-      <section class="mod"><h3>COOLING <span class="ja">冷却</span><span class="aux">ROTORS SPIN AT 1/30 OF MEASURED RPM</span></h3><div class="rotors" data-r="fans"></div><div class="note" data-r="fansnone" hidden>NO FAN SENSORS REPORTED</div></section>
+      <section class="mod"><h3>STORAGE</h3><div class="mlist" data-r="disks"></div><div class="note" data-r="disksnone" hidden>NO STORAGE TELEMETRY</div></section>
+      <section class="mod"><h3>COOLING<span class="aux">DRAWN AT 1/30 RPM</span></h3><div class="rotors" data-r="fans"></div><div class="note" data-r="fansnone" hidden>NO FAN SENSORS REPORTED</div></section>
     </div>
     <div>
-      <section class="mod"><h3>THERMAL <span class="ja">熱分布</span><span class="aux" data-r="tempsaux"></span></h3><div class="mlist" data-r="temps"></div>
+      <section class="mod"><h3>THERMAL<span class="aux" data-r="tempsaux"></span></h3><div class="mlist" data-r="temps"></div>
         <details data-r="tempsmored" hidden><summary data-r="tempsmores"></summary><div class="mlist" data-r="tempsmore"></div></details>
         <div class="note" data-r="tempsnone" hidden></div></section>
     </div>
   </div>
   <div data-r="gpus"></div>
   <div class="cols">
-    <section class="mod"><h3>I/O <span class="ja">入出力</span><span class="aux">LOG SCALE 1 KB/s – 1 GB/s</span></h3><div class="mlist" data-r="io"></div></section>
-    <section class="mod"><h3>WAVEFORM <span class="ja">波形</span></h3><div class="scopes" data-r="scopes"></div></section>
+    <section class="mod"><h3>I/O<span class="aux">LOG SCALE 1 KB/s – 1 GB/s</span></h3><div class="mlist" data-r="io"></div></section>
+    <section class="mod"><h3>WAVEFORM</h3><div class="scopes" data-r="scopes"></div></section>
   </div>
   <div data-r="pve" hidden>
-    <section class="mod"><h3>SUBUNITS <span class="ja">子機</span><span class="aux" data-r="pveaux"></span></h3><div class="note" data-r="pvenote" hidden></div>
+    <section class="mod"><h3>SUBUNITS<span class="aux" data-r="pveaux"></span></h3><div class="note" data-r="pvenote" hidden></div>
       <div class="glist" data-r="guests"></div>
       <details data-r="stoppedd" hidden><summary data-r="stoppeds"></summary><div class="glist" data-r="stopped"></div></details></section>
-    <section class="mod" data-r="pvestmod" hidden><h3>POOL STORAGE <span class="ja">記録領域</span></h3><div class="mlist" data-r="pvest"></div></section>
+    <section class="mod" data-r="pvestmod" hidden><h3>POOL STORAGE</h3><div class="mlist" data-r="pvest"></div></section>
   </div>
 </div>
-<div class="lost-banner" aria-hidden="true"><b>信号途絶</b><span>SIGNAL LOST</span></div>`;
+<div class="lost-banner" aria-hidden="true"><b>SIGNAL LOST</b></div>`;
 
 function createUnit(name) {
   const root = document.createElement("article");
@@ -1036,9 +1036,9 @@ function createUnit(name) {
   const r = {}; root.querySelectorAll("[data-r]").forEach(e => { r[e.dataset.r] = e; });
   const u = { name, root, r, clockMax: null };
   root._u = u;
-  u.load = makeDial({ title: "BUSY", ja: "稼働", min: 0, max: 100, majors: [0, 25, 50, 75, 100], minor: 5, unit: "%", fmt: v => fmtNum(v, v < 10 ? 1 : 0) });
+  u.load = makeDial({ title: "BUSY", min: 0, max: 100, majors: [0, 25, 50, 75, 100], minor: 5, unit: "%", fmt: v => fmtNum(v, v < 10 ? 1 : 0) });
   u.clockSlot = document.createElement("div");
-  u.temp = makeDial({ title: "CORE TEMP", ja: "温度", min: 20, max: 100, majors: [20, 40, 60, 80, 100], minor: 5, unit: "°C", fmt: v => fmtNum(v, 1), zones: TEMP_ZONES });
+  u.temp = makeDial({ title: "CORE TEMP", min: 20, max: 100, majors: [20, 40, 60, 80, 100], minor: 5, unit: "°C", fmt: v => fmtNum(v, 1), zones: TEMP_ZONES });
   r.dials.append(u.load.el, u.clockSlot, u.temp.el);
   u.queue = makeQueue(); r.queue.append(u.queue);
   u.batt = makeBattery(); r.battery.append(u.batt);
@@ -1067,13 +1067,10 @@ function updateUnit(u, h) {
   setText(r.meta, [s.os, s.arch, s.cpu_model].filter(Boolean).join(" · "));
   setText(r.uptime, `OPERATIONAL ${fmtDur(s.uptime_s).toUpperCase()}`);
   if (!frozenAll) setText(r.sync, lost ? `LAST CONTACT ${ago(h.age_s).toUpperCase()}` : `SYNC ${fmtNum(h.age_s, 1)} s AGO`);  // updateUplink owns it while frozen
-  setText(r.chipja, L.ja); setText(r.chip, `${L.icon} ${L.word}`);
+  setText(r.chip, `${L.icon} ${L.word}`);
   r.remove.hidden = !lost;
-  setText(r.reason, lost
-    ? `◌ NO REPORT FOR ${fmtDur(h.age_s).toUpperCase()} · EVERYTHING BELOW IS THE LAST READING RECEIVED`
-    : a.issues.length
-      ? a.issues.slice(0, 3).map(i => `${LEVELS[i.sev].icon} ${i.text}`).join("    ") + (a.issues.length > 3 ? `    +${a.issues.length - 3} MORE` : "")
-      : "● ALL READINGS WITHIN LIMITS");
+  r.reason.hidden = lost || !a.issues.length;
+  setText(r.reason, a.issues.slice(0, 3).map(i => `${LEVELS[i.sev].icon} ${i.text}`).join("    ") + (a.issues.length > 3 ? `    +${a.issues.length - 3} MORE` : ""));
 
   // ----- dials
   const span = hist.length > 1 ? hist[hist.length - 1][0] - hist[0][0] : 0;
@@ -1086,12 +1083,12 @@ function updateUnit(u, h) {
   if (cmax !== u.clockMax) {
     u.clockMax = cmax;
     const majors = []; for (let g = 0; g <= cmax + 1e-9; g += cmax > 6 ? 2 : 1) majors.push(g);
-    u.clock = makeDial({ title: "CLOCK", ja: "周波数", min: 0, max: cmax, majors, minor: 0.25, unit: "GHz", fmt: v => v.toFixed(2), tickFmt: v => v.toFixed(0) });
+    u.clock = makeDial({ title: "CLOCK", min: 0, max: cmax, majors, minor: 0.25, unit: "GHz", fmt: v => v.toFixed(2), tickFmt: v => v.toFixed(0) });
     u.clockSlot.replaceChildren(u.clock.el);
     u.clockSlot.title = `Average clock of all threads. Scale 0–${cmax} GHz${rated ? `; rated max ${fmtGHz(rated)} GHz` : " (auto: no rated max reported)"}. Hollow marker: fastest thread.`;
   }
   u.clock.set(c.freq_mhz_avg ? c.freq_mhz_avg / 1000 : null,
-    { peak: c.freq_mhz_max_core ? c.freq_mhz_max_core / 1000 : null, sub: c.freq_mhz_max_core ? `FASTEST THREAD ${fmtGHz(c.freq_mhz_max_core)}` : "" });
+    { peak: c.freq_mhz_max_core ? c.freq_mhz_max_core / 1000 : null });
   const tsev = sevTemp(s.cpu_temp_c), pt = peakOf(hist, 3);
   u.temp.set(s.cpu_temp_c, {
     sev: tsev, peak: s.cpu_temp_c != null ? pt : null,
@@ -1104,7 +1101,8 @@ function updateUnit(u, h) {
   const exact = Array.isArray(perT) && perT.length === busy.length;
   r.lanesmod.hidden = !busy.length;
   setText(r.lanesaux, [c.cores_physical && `${c.cores_physical} CORES`, busy.length && `${busy.length} THREADS`,
-    !exact && c.freq_mhz_avg ? "SHOWING THE AVERAGE CLOCK: PER-THREAD CLOCKS NEED REPORTER 1.1" : ""].filter(Boolean).join(" · "));
+    !exact && (c.freq_mhz_avg ? "AVERAGE CLOCK ONLY" : "NO CLOCK READING"),
+    !exact && c.freq_mhz_avg && (s.reporter_version || "1.0") < "1.1" ? "REPORTER 1.0" : ""].filter(Boolean).join(" · "));
   const groups = [];
   if (Array.isArray(tc) && tc.length === busy.length) {
     const byCore = new Map();
@@ -1115,7 +1113,7 @@ function updateUnit(u, h) {
     syncList(gn.lastChild, g.threads, t => t, () => makeLane(), (ln, t) => {
       const mhz = exact ? perT[t] : c.freq_mhz_avg, b = busy[t];
       setLane(ln, { label: `T${t}`, mhz, busy: b, frozen: lost,
-        fig: `${fmtGHz(mhz)} GHz `, sub: `${fmtNum(b, 0).padStart(3, " ")}%`,
+        fig: mhz > 0 ? `${fmtGHz(mhz)} GHz ` : "", sub: `${fmtNum(b, 0).padStart(3, " ")}%`,
         title: `Thread ${t}${g.solo ? "" : ` (core ${g.label.slice(1)})`}: ${exact ? "" : "average "}clock ${fmtGHz(mhz)} GHz, busy ${fmtNum(b, 0)}% of the last sample` });
     });
   });
@@ -1127,34 +1125,33 @@ function updateUnit(u, h) {
 
   // ----- memory map: one cell size for every pool on this machine
   const gttUsed = gpus.reduce((x, g) => x + (g.gtt_used || 0), 0), gttTotal = gpus.reduce((x, g) => x + (g.gtt_total || 0), 0);
-  const igpu = gpus.some(g => g.integrated);
   const pools = [];
   if (m.total) {
     const sev = sevPct(m.pct, 80, 90, 95), gtt = Math.min(gttUsed, m.used || 0);
     pools.push({ k: "ram", kind: "ram", name: "SYSTEM RAM", sev, total: m.total,
-      where: igpu ? "on the motherboard · shared by the CPU and the iGPU" : "on the motherboard · used by the CPU",
+      where: "MOTHERBOARD",
       fig: `${fmtNum(m.pct)}% · ${fmtBytes(m.used)} / ${fmtBytes(m.total)}`,
       segs: [{ b: gtt, c: "var(--gpu)" }, { b: (m.used || 0) - gtt, c: SEV_COLOR[sev] || "var(--data)" }], free: "var(--data-dim)",
-      note: gttUsed ? ["Of the RAM in use, ", `${fmtBytes(gtt)} is mapped by the GPU (GTT)`, `; the GPU may borrow up to ${fmtBytes(gttTotal)} this way.`] : null });
+      note: gttUsed ? ["", `${fmtBytes(gtt)} MAPPED BY THE GPU (GTT)`, ` · LIMIT ${fmtBytes(gttTotal)}`] : null });
   }
   gpus.forEach((g, i) => {
     if (!g.mem_total) return;
     const used = g.mem_used || 0, fig = `${fmtBytes(used)} / ${fmtBytes(g.mem_total)}`;
     if (g.integrated) pools.push({ k: "carve" + i, kind: "carve", name: "iGPU CARVE-OUT", total: g.mem_total, fig,
-      where: "the same RAM, fenced off for the GPU at boot · not part of the OS total above",
+      where: "RESERVED FROM RAM AT BOOT",
       segs: [{ b: used, c: "var(--gpu)" }], free: "var(--gpu-dim)" });
-    else pools.push({ k: "vram" + i, kind: "vram", name: "VRAM", total: g.mem_total, fig, link: "⇅  PCIe LINK · DATA IS COPIED ACROSS  ⇅",
-      where: `on the ${g.name} card · only the GPU can use it`,
+    else pools.push({ k: "vram" + i, kind: "vram", name: "VRAM", total: g.mem_total, fig, link: "⇅  PCIe  ⇅",
+      where: `ON THE ${g.name} CARD`,
       segs: [{ b: used, c: "var(--gpu)" }], free: "var(--gpu-dim)" });
   });
   if (m.swap_total) {
     const sev = sevPct(m.swap_pct, 50, 80, 95);
     pools.push({ k: "swap", kind: "swap", name: "SWAP", sev, total: m.swap_total, hatch: true,
-      where: "on disk · overflow for RAM, far slower", fig: `${fmtNum(m.swap_pct)}% · ${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`,
+      where: "DISK", fig: `${fmtNum(m.swap_pct)}% · ${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`,
       segs: [{ b: m.swap_used, c: SEV_COLOR[sev] || "var(--swap)" }], free: "var(--swap-dim)" });
   }
   const cellUnit = pickCellUnit(Math.max(1, ...pools.map(p => p.total)));
-  setText(r.memaux, pools.length ? `1 CELL = ${fmtCell(cellUnit)} · ONE SCALE FOR EVERY POOL` : "");
+  setText(r.memaux, pools.length ? `1 CELL = ${fmtCell(cellUnit)}` : "");
   syncList(r.pools, pools, p => p.k, makePool, (n, p) => setPool(n, p, cellUnit));
   if (!pools.length) r.pools.replaceChildren(Object.assign(document.createElement("div"), { className: "note", textContent: "NO MEMORY TELEMETRY" }));
 
@@ -1164,7 +1161,7 @@ function updateUnit(u, h) {
   r.battery.hidden = !b;
   if (b) setBattery(u.batt, b, lost);
   r.pkg.hidden = !pkgGpu;
-  if (pkgGpu) setPowerRow(u.pkg, { name: "APU PACKAGE", sub: "CPU + iGPU, ONE SENSOR", watts: pkgGpu.power_w, frozen: lost,
+  if (pkgGpu) setPowerRow(u.pkg, { name: "APU PACKAGE", sub: "CPU + iGPU", watts: pkgGpu.power_w, frozen: lost,
     title: `Processor package power from the amdgpu sensor${pkgGpu.power_label ? ` "${pkgGpu.power_label}"` : ""}. On an APU it covers the CPU cores and the GPU together.` });
 
   // ----- storage
@@ -1183,16 +1180,19 @@ function updateUnit(u, h) {
 
   // ----- thermal
   const temps = s.temps || [];
-  const trow = (n, t) => {
+  const firstOfChip = new Map();
+  temps.forEach((t, i) => { if (!firstOfChip.has(t.chip)) firstOfChip.set(t.chip, i); });
+  const trow = off => (n, t, i) => {
     const sev = sevTemp(t.c, t.high, t.crit);
     setRow(n, { name: `${t.chip} ${t.label}`, pct: t.c / (t.crit || 100) * 100, fig: `${fmtNum(t.c, 1)} °C`, sev, tag: rowTag(sev, true),
+      maker: { before: t.chip, chip: t.chip, after: ` ${t.label}`, show: firstOfChip.get(t.chip) === i + off },   // maker named once per chip
       title: `${t.chip} ${t.label}${t.high ? ` · high ${t.high} °C` : ""}${t.crit ? ` · crit ${t.crit} °C` : " · bar scaled to 100 °C"}` });
   };
-  syncList(r.temps, temps.slice(0, TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i}`, meterRow, trow);
-  syncList(r.tempsmore, temps.slice(TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i + TEMPS_SHOWN}`, meterRow, trow);
+  syncList(r.temps, temps.slice(0, TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i}`, meterRow, trow(0));
+  syncList(r.tempsmore, temps.slice(TEMPS_SHOWN), (t, i) => `${t.chip}|${t.label}|${i + TEMPS_SHOWN}`, meterRow, trow(TEMPS_SHOWN));
   r.tempsmored.hidden = temps.length <= TEMPS_SHOWN;
   setText(r.tempsmores, `+${temps.length - TEMPS_SHOWN} MORE SENSORS`);
-  setText(r.tempsaux, temps.length ? `${temps.length} SENSORS · BAR 0 → CRIT LIMIT` : "");
+  setText(r.tempsaux, temps.length ? "BAR 0 → CRIT LIMIT" : "");
   r.tempsnone.hidden = temps.length > 0;
   setText(r.tempsnone, s.sensor_source ? `NO SIGNAL · ${s.sensor_source}` : "NO THERMAL SENSORS REPORTED");
 
@@ -1214,7 +1214,7 @@ function updateUnit(u, h) {
     const g = pve.guests || [], run = g.filter(x => x.status === "running"), stop = g.filter(x => x.status !== "running");
     r.pvenote.hidden = !(pve.error || !g.length);
     setText(r.pvenote, pve.error ? `SUBUNIT LINK ERROR · ${pve.error}` : "NO VMS OR CONTAINERS");
-    setText(r.pveaux, pve.error ? "" : `${run.length} OF ${g.length} ACTIVE · BAR = MEMORY`);
+    setText(r.pveaux, pve.error ? "" : "BAR = MEMORY");
     syncList(r.guests, run, x => x.vmid, guestRow, setGuest);
     syncList(r.stopped, stop, x => x.vmid, guestRow, setGuest);
     r.stoppedd.hidden = !stop.length;
@@ -1233,7 +1233,7 @@ let tickLen = -1;
 function tickerText(hosts) {
   return hosts.map(h => {
     const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, name = h.name.toUpperCase();
-    if (!h.online) return `${name} ▸ 信号途絶 SIGNAL LOST · LAST CONTACT ${ago(h.age_s).toUpperCase()}`;
+    if (!h.online) return `${name} ▸ SIGNAL LOST · LAST CONTACT ${ago(h.age_s).toUpperCase()}`;
     const parts = [`BUSY ${fmtNum(c.usage_pct, 1).padStart(5)}%`, `CLOCK ${fmtGHz(c.freq_mhz_avg)} GHz`];
     if (s.cpu_temp_c != null) parts.push(`CORE ${fmtNum(s.cpu_temp_c, 1).padStart(5)} °C`);
     parts.push(`MEM ${fmtNum(m.pct, 1).padStart(5)}%`);

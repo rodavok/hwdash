@@ -460,9 +460,14 @@ def collect_amdgpu() -> list:
             g["power_cap_w"] = round(cap / 1e6) if cap else None
             pwm = read_num(f"{hw}/pwm1")
             g["fan_pct"] = round(pwm / 255 * 100) if pwm is not None else None
-        # Integrated GPUs share system RAM; tag so the UI can say so
-        vis = read_num(f"{dev}/mem_info_vis_vram_total")
-        g["integrated"] = bool(g["mem_total"] and g["mem_total"] <= 2 * 1024**3 and vis == g["mem_total"])
+        # Integrated (APU) or discrete. The kernel gives the northbridge voltage (in1, "vddnb") only on
+        # APUs (amdgpu_pm.c: "only APUs ... have vddnb"), so its presence is the reliable test. On an APU
+        # the "VRAM" is a carve-out of system RAM and power1 is the whole package, CPU included.
+        if hw:
+            g["integrated"] = read_file(f"{hw}/in1_label") == "vddnb"
+        else:  # no hwmon: fall back to a small carve-out that the CPU can see in full
+            vis = read_num(f"{dev}/mem_info_vis_vram_total")
+            g["integrated"] = bool(g["mem_total"] and g["mem_total"] <= 2 * 1024**3 and vis == g["mem_total"])
         gpus.append(g)
     return gpus
 
