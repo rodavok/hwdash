@@ -25,7 +25,8 @@ Live hardware stats from every Linux machine on the home network, on one dashboa
 - `server/static/bridge.html`: the Bridge view at `/bridge`, a stylized retro-futuristic display of
   the same `/api/hosts` data. Every gauge, digit and rotor must come from a real reported field;
   missing values read as "no signal", never as zero. Text there gives readings, scales and alerts
-  only: nothing that restates what a visual already shows. No decorative foreign-language text: CJK
+  only: nothing that restates what a visual already shows (the bottom ticker is the one deliberate
+  exception; the user chose to keep it). No decorative foreign-language text: CJK
   appears only as the own name of a maker actually from China, Taiwan, Korea or Japan (`MAKERS`).
   It must work on any reporter: test with fixtures that have no GPU, no battery, no clock or no
   topology, not just this laptop.
