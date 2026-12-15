@@ -1,0 +1,9 @@
+# Copy to ~/.config/hwdash/hosts and edit. One machine per line:  <ssh target>  <server|reporter>  [options]
+# Options: --proxmox  (this reporter is on a Proxmox host)    ct=101  (run inside container 101 on that host)
+# A target that isn't root@ is run with sudo, which asks for that machine's password.
+# Replace the example names with your own hosts.
+root@pve         server   ct=101
+root@pve         reporter --proxmox
+root@pve2        reporter --proxmox
+careless@banana-mg  reporter
+pi@raspberrypi   reporter

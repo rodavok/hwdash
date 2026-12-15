@@ -113,7 +113,7 @@ Run anything that touches `/opt/hwdash` as hwdash with `runuser -u hwdash -- <co
 
 ## Updating
 
-**Update button:** press **Update** in the dashboard (or Bridge) header. The server pulls the latest version from GitHub and restarts itself if its own code changed. For the next 30 seconds every reporter that reports an older version pulls and restarts itself, so no command line is needed. Two limits: a reporter must already be on a version that has this feature (update each one by hand once), and if a file under `deploy/` changed the message says so, and you run `install.sh` on each machine. Offline reporters miss it; press the button again when they're back.
+**From your laptop (all machines at once):** copy `deploy/hosts.example` to `~/.config/hwdash/hosts`, put your own machines in it, then run `deploy/update-all.sh` (or `deploy/update-all.sh pve` for one). It SSHes to each machine, pulls, re-runs `install.sh` only if `deploy/` changed, and restarts the service only if something new arrived. Machines whose login isn't `root@` use `sudo` and ask for their password. A container on a Proxmox host is reached through that host with `ct=101`.
 
 By hand, as root, on each machine (the container for the server, everywhere else for reporters):
 
