@@ -1,8 +1,0 @@
-[Unit]
-Description=hwdash: pull the latest version and restart
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-ExecStart=/opt/hwdash/deploy/update.sh

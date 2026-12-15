@@ -113,7 +113,7 @@ Run anything that touches `/opt/hwdash` as hwdash with `runuser -u hwdash -- <co
 
 ## Updating
 
-**Automatic:** once a machine has run `install.sh` from this version, `hwdash-update.timer` checks GitHub every hour, pulls, re-runs the installer if `deploy/` changed, and restarts the service. Update right now with `/opt/hwdash/deploy/update.sh` (as root). Turn it off with `systemctl disable --now hwdash-update.timer`. It follows whatever branch `/opt/hwdash` has checked out (`main`).
+**Update button:** press **Update** in the dashboard (or Bridge) header. The server pulls the latest version from GitHub and restarts itself if its own code changed. For the next 30 seconds every reporter that reports an older version pulls and restarts itself, so no command line is needed. Two limits: a reporter must already be on a version that has this feature (update each one by hand once), and if a file under `deploy/` changed the message says so, and you run `install.sh` on each machine. Offline reporters miss it; press the button again when they're back.
 
 By hand, as root, on each machine (the container for the server, everywhere else for reporters):
 
