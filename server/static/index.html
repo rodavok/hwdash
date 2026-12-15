@@ -176,6 +176,7 @@ body.phone main { padding: 0; flex: 1; min-height: 0; display: flex; flex-direct
     <button class="btn" id="v-cards" aria-pressed="true">Cards</button>
     <button class="btn" id="v-table" aria-pressed="false">Table</button>
   </div>
+  <button class="btn" id="update" title="Pull the latest version from GitHub; reporters update themselves">Update</button>
   <button class="btn" id="theme" title="Toggle light/dark">Theme</button>
   <a class="btn" href="/bridge" title="Stylized full-screen view of the same live data">Bridge view</a>
 </header>
@@ -559,6 +560,28 @@ $("#theme").onclick = () => {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   const t = dark ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("hwdash.theme", t);
 };
+
+// ---------- Update button: pulls the latest version on the server, then reporters pull it themselves
+$("#update").addEventListener("click", async ev => {
+  const btn = ev.currentTarget, old = btn.textContent;
+  if (!confirm("Pull the latest version from GitHub?\n\nThe server restarts if its own code changed, and reporters update and restart themselves within about 10 seconds.")) return;
+  btn.disabled = true; btn.textContent = "Updating…";
+  let msg, reload = false;
+  try {
+    const r = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), j = await r.json();
+    if (!j.ok) msg = "Update failed: " + (j.error || r.status);
+    else {
+      msg = j.server_changed ? `Server updated ${j.was} → ${j.rev}${j.restarting ? ", restarting in about 25 s" : " (restart it by hand)"}.` : `Server already up to date (${j.rev}).`;
+      if (j.reporters_updating) msg += `\n${j.reporters_updating} reporter(s) on an older version will update now.`;
+      if (j.reporters_unknown) msg += `\n${j.reporters_unknown} reporter(s) are too old to update themselves: update them once by hand.`;
+      if (j.deploy_changed) msg += "\nFiles under deploy/ changed: run install.sh on each machine when convenient.";
+      reload = j.restarting;
+    }
+  } catch (e) { msg = "Could not reach the server: " + e; }
+  alert(msg);
+  btn.disabled = false; btn.textContent = old;
+  if (reload) setTimeout(() => location.reload(), 30000);
+});
 setView(view);
 poll();
 </script>

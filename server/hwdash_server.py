@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import threading
 import time
 from collections import deque
@@ -33,7 +34,75 @@ OFFLINE_AFTER_S = 10          # also scaled by the reporter's own interval
 FORGET_AFTER_S = 24 * 3600    # drop hosts silent for a day
 MAX_BODY = 512 * 1024
 
+APP = HERE.parent             # the git clone this server runs from (/opt/hwdash)
+UPDATE_WINDOW_S = 30          # after the Update button: reporters that report an older version are told to update
+RESTART_AFTER_S = 25          # ...and only then does the server restart itself (systemd brings it back)
+
 lock = threading.Lock()
+update_lock = threading.Lock()
+update_until = 0.0
+update_target = None          # the git revision reporters should be on
+last_update = 0.0
+
+
+def git(*args: str, timeout=60) -> str:
+    """Run git in the clone. As root, run it as the owner so files don't turn root-owned."""
+    cmd = ["git", "-c", f"safe.directory={APP}", "-C", str(APP), *args]
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        try:
+            import pwd
+            pwd.getpwnam("hwdash")
+            cmd = ["runuser", "-u", "hwdash", "--", *cmd]
+        except KeyError:
+            pass
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if r.returncode:
+        raise RuntimeError((r.stderr or r.stdout).strip()[-300:] or f"git exited {r.returncode}")
+    return r.stdout.strip()
+
+
+def git_rev() -> str | None:
+    try:
+        return git("rev-parse", "--short", "HEAD")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+server_rev = git_rev()
+
+
+def update_from_github() -> dict:
+    """Pull, tell reporters to do the same for a while, and restart this server if its own code changed."""
+    global server_rev, update_until, update_target, last_update
+    with update_lock:
+        if time.time() - last_update < 10:
+            return {"ok": False, "error": "an update was just requested, wait a few seconds"}
+        last_update = time.time()
+        before = git_rev()
+        try:
+            git("pull", "--ff-only", "-q")
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"git pull failed: {e}"}
+        after = git_rev()
+        server_rev = after
+        changed = before != after
+        deploy_changed = False
+        if changed:
+            try:
+                deploy_changed = any(f.startswith("deploy/") for f in git("diff", "--name-only", before, after).splitlines())
+            except Exception:  # noqa: BLE001
+                pass
+        update_target, update_until = after, time.time() + UPDATE_WINDOW_S
+        restarting = False
+        if changed and os.environ.get("INVOCATION_ID"):   # set by systemd, which restarts us
+            restarting = True
+            threading.Timer(RESTART_AFTER_S, lambda: os._exit(0)).start()
+        with lock:
+            online = [h["snap"] for h in hosts.values() if time.time() - h["last_seen"] < OFFLINE_AFTER_S]
+        behind = sum(1 for sn in online if sn.get("rev") and sn.get("rev") != after)
+        unknown = sum(1 for sn in online if not sn.get("rev"))
+        return {"ok": True, "rev": after, "was": before, "server_changed": changed, "restarting": restarting,
+                "deploy_changed": deploy_changed, "reporters_updating": behind, "reporters_unknown": unknown}
 hosts: dict[str, dict] = {}   # name -> {"snap", "last_seen", "history": deque}
 
 
@@ -78,7 +147,7 @@ def state() -> dict:
                 "history": list(h["history"]),
             })
     out.sort(key=lambda x: (not x["online"], x["name"].lower()))
-    return {"server_time": now, "hosts": out}
+    return {"server_time": now, "server_rev": server_rev, "hosts": out}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -130,7 +199,13 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 return self._json(400, {"error": "expected object"})
             record(data)
-            return self._json(200, {"ok": True})
+            reply = {"ok": True}
+            if time.time() < update_until and data.get("rev") != update_target:
+                reply["update"] = update_target
+            return self._json(200, reply)
+        if path == "/api/update":
+            res = update_from_github()
+            return self._json(200 if res.get("ok") else 500, res)
         if path == "/api/forget":
             with lock:
                 hosts.pop(str(data.get("name")), None)
