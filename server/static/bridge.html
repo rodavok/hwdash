@@ -1401,13 +1401,13 @@ function updateUnit(u, h) {
     if (bd) {
       const progs = Math.max(0, bd.used - gtt), guests = Math.min(guestMem, progs), host = progs - guests;
       const cache = (bd.cache || 0) + (bd.buffers || 0) + (bd.slab_reclaimable || 0);
-      segs = [{ b: gtt, c: "var(--gpu)" }, { b: host, c: SEV_COLOR[sev] || "var(--data)" }, { b: guests, c: "var(--guest)" },
+      segs = [{ b: gtt, c: "var(--gpu)" }, { b: host, c: "var(--data)" }, { b: guests, c: "var(--guest)" },
         { b: bd.shared || 0, c: "var(--swap)" }, { b: cache, c: "var(--data-mid)" }];
-      parts = [gtt > 0 && [`GPU-MAPPED`, gtt, "var(--gpu)"], [guests > 0 ? "HOST PROGRAMS" : "PROGRAMS", host, SEV_COLOR[sev] || "var(--data)"],
+      parts = [gtt > 0 && [`GPU-MAPPED`, gtt, "var(--gpu)"], [guests > 0 ? "HOST PROGRAMS" : "PROGRAMS", host, "var(--data)"],
         guests > 0 && ["GUESTS", guests, "var(--guest)"], bd.shared > 0 && ["SHARED", bd.shared, "var(--swap)"],
         ["CACHE (GIVEN BACK ON DEMAND)", cache, "var(--data-mid)"], ["FREE", bd.free || 0, "var(--data-dim)"]].filter(Boolean);
     } else {
-      segs = [{ b: gtt, c: "var(--gpu)" }, { b: (m.used || 0) - gtt, c: SEV_COLOR[sev] || "var(--data)" }];
+      segs = [{ b: gtt, c: "var(--gpu)" }, { b: (m.used || 0) - gtt, c: "var(--data)" }];
       parts = gtt > 0 ? [["GPU-MAPPED", gtt, "var(--gpu)"]] : [];
     }
     const note = parts.map(([k, v, c]) => ({ t: `${k} ${fmtBytes(v)}`, c }));
