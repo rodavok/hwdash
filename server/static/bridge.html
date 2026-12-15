@@ -945,6 +945,13 @@ function setQueue(n, la, threads) {
 // ---------- memory map: every pool in cells of one size, labelled with where it physically is
 const CELL_UNITS = [0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128].map(x => x * GiB);
 const pickCellUnit = maxBytes => CELL_UNITS.find(u => maxBytes / u <= 64) || CELL_UNITS[CELL_UNITS.length - 1];
+// One cell size for the whole fleet, picked from the biggest pool on any machine, so more memory is always more cells.
+let fleetCellUnit = pickCellUnit(1);
+function updateFleetCell(hosts) {
+  let big = 1;
+  for (const h of hosts) { const s = h.snap || {}; big = Math.max(big, (s.mem || {}).total || 0, (s.mem || {}).swap_total || 0, ...(s.gpus || []).map(g => g.mem_total || 0)); }
+  fleetCellUnit = pickCellUnit(big);
+}
 const fmtCell = u => u >= GiB ? `${u / GiB} GB` : `${u / 1024 ** 2} MB`;
 function makePool() {
   return frag(`<div class="pool"><div class="plink" hidden></div><div class="phead"><span class="pname"></span><span class="pwhere"></span><span class="pfig"><span class="mtag"></span><span class="pval"></span></span></div><div class="cells" role="img"></div><div class="pnote" hidden></div></div>`);
@@ -1405,7 +1412,7 @@ function updateUnit(u, h) {
       where: "DISK", fig: `${fmtNum(m.swap_pct)}% · ${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`,
       segs: [{ b: m.swap_used, c: SEV_COLOR[sev] || "var(--swap)" }], free: "var(--swap-dim)" });
   }
-  const cellUnit = pickCellUnit(Math.max(1, ...pools.map(p => p.total)));
+  const cellUnit = fleetCellUnit;
   setText(r.memaux, pools.length ? `1 CELL = ${fmtCell(cellUnit)}` : "");
   syncList(r.pools, pools, p => p.k, makePool, (n, p) => setPool(n, p, cellUnit));
   if (!pools.length) r.pools.replaceChildren(Object.assign(document.createElement("div"), { className: "note", textContent: "NO MEMORY TELEMETRY" }));
@@ -1518,6 +1525,7 @@ function render() {
   const hosts = lastData.hosts;
   $("#empty").hidden = hosts.length > 0;
   setText($("#empty-cmd"), `python3 hwreport.py --server ${location.origin}`);
+  updateFleetCell(hosts);
   syncList($("#units"), hosts, h => h.name, h => createUnit(h.name).root, (n, h) => updateUnit(n._u, h));
   syncList($("#strip"), hosts, h => h.name, () => { const b = document.createElement("button"); b.className = "m-tile"; b.append(document.createElement("b"), document.createElement("span")); return b; },
     (n, h) => { const L = LEVELS[h.online ? assess(h.snap || {}).level : "lost"];
