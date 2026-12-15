@@ -67,8 +67,6 @@ git clone https://github.com/<you>/hwdash /opt/hwdash
 /opt/hwdash/deploy/install.sh server
 ```
 
-For a private repo, clone with a personal access token, or copy the folder in with `pct push`.
-
 ### 3. Optional: set a shared secret
 
 ```bash
@@ -102,7 +100,7 @@ sudo sed -i 's|^#\?HWDASH_SERVER=.*|HWDASH_SERVER=http://hwdash.local|' /etc/hwd
 sudo systemctl enable --now hwdash-reporter
 ```
 
-Use the container's IP instead of `hwdash.local` on machines that can't resolve `.local` names, including a stock Proxmox host. The guide covers checking the output first, the shared secret, private-repo tokens, updating, troubleshooting and removal.
+Use the container's IP instead of `hwdash.local` on machines that can't resolve `.local` names, including a stock Proxmox host. The guide covers checking the output first, the shared secret, updating, troubleshooting and removal.
 
 ## Logging in and running commands
 
@@ -129,7 +127,6 @@ Only when a file under `deploy/` changed in the update, re-run the installer fir
 /opt/hwdash/deploy/install.sh server             # or: reporter [--proxmox]
 ```
 
-For a private repo, hwdash needs its own way in: an SSH deploy key in `/home/hwdash/.ssh`, or a GitHub personal access token over HTTPS.
 
 If `git pull` says the branches have diverged, the history on GitHub was rewritten. Check that `runuser -u hwdash -- git -C /opt/hwdash status --short` prints nothing, then:
 

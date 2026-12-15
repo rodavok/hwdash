@@ -32,7 +32,7 @@ Run these as your normal user. Each `sudo` asks for your password.
 sudo git clone https://github.com/rodavok/hwdash /opt/hwdash
 ```
 
-While the repo is private, this asks for a username and password. The username is your GitHub name. The password is a **fine-grained personal access token** with only this repository selected and **Contents: Read-only**, not your GitHub password. Keep the token in your password manager: git doesn't store it, and you'll need it again for updates.
+The repo is public, so no login or token is needed.
 
 **From a checkout you already have on this machine** (no token needed):
 
@@ -138,7 +138,7 @@ sudo runuser -u hwdash -- git -C /opt/hwdash pull --ff-only
 sudo systemctl restart hwdash-reporter
 ```
 
-On the Proxmox host, drop `sudo`. If a file under `deploy/` changed, re-run the installer before restarting: `sudo /opt/hwdash/deploy/install.sh reporter`, with `--proxmox` on the host. While the repo is private, `pull` asks for your GitHub name and the token again.
+On the Proxmox host, drop `sudo`. If a file under `deploy/` changed, re-run the installer before restarting: `sudo /opt/hwdash/deploy/install.sh reporter`, with `--proxmox` on the host.
 
 ## Troubleshooting
 
