@@ -486,6 +486,35 @@ body.frozen .ticker-track { color: var(--critical); }
   .lane { grid-template-columns: 2.2em minmax(30px, 1fr) 8.6em; }
   .bat-row { grid-template-columns: minmax(0, 1fr) 6px minmax(30px, 20%) 5em; }
 }
+
+/* Power transitions: one-shot, started by updateUnit when a unit changes between online and lost. */
+.unit.fx-off .u-body { animation: crt-off 1.1s ease-in both; }
+.unit.fx-on .u-body { animation: crt-on 1.3s ease-out both; }
+@keyframes crt-off {
+  0% { transform: scaleY(1); filter: brightness(1); opacity: 1; }
+  35% { transform: scaleY(.012) scaleX(1); filter: brightness(5) saturate(0); opacity: 1; }
+  60% { transform: scaleY(.004) scaleX(.15); filter: brightness(8) saturate(0); opacity: 1; }
+  100% { transform: scaleY(.004) scaleX(0); filter: brightness(0); opacity: 0; }
+}
+@keyframes crt-on {
+  0% { transform: scaleY(.004) scaleX(.15); filter: brightness(8); opacity: 1; }
+  30% { transform: scaleY(.012) scaleX(1); filter: brightness(5); opacity: 1; }
+  60% { transform: scaleY(1.03); filter: brightness(2.2); opacity: .6; }
+  72% { opacity: 1; filter: brightness(1.3); }
+  80% { opacity: .55; }
+  100% { transform: scaleY(1); filter: brightness(1); opacity: 1; }
+}
+.fx-sweep { position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 4; pointer-events: none; display: none;
+  background: var(--data); box-shadow: 0 0 18px 6px var(--data); }
+.unit.fx-on .fx-sweep { display: block; animation: sweep 1.1s .5s ease-in-out both; }
+@keyframes sweep { 0% { top: 0; opacity: 1; } 90% { opacity: 1; } 100% { top: calc(100% - 3px); opacity: 0; } }
+.fx-flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; border: 2px solid var(--lv); }
+.unit.fx-on .fx-flash { animation: ring-on 1.6s ease-out; }
+.unit.fx-off .fx-flash { animation: ring-off 1.1s ease-out; border-color: var(--lost); }
+@keyframes ring-on { 0% { opacity: 1; box-shadow: 0 0 0 0 var(--data), inset 0 0 40px var(--data); } 100% { opacity: 0; box-shadow: 0 0 40px 14px transparent, inset 0 0 0 transparent; } }
+@keyframes ring-off { 0% { opacity: 1; box-shadow: inset 0 0 40px var(--lost); } 100% { opacity: 0; box-shadow: inset 0 0 0 transparent; } }
+.unit.fx-off .lost-banner { animation: banner-in .6s .9s ease-out both; }
+@keyframes banner-in { from { opacity: 0; transform: rotate(-4deg) scaleX(.2); } to { opacity: 1; transform: rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .ticker-track { transform: none; }
@@ -1195,7 +1224,8 @@ const UNIT_HTML = `
     <section class="mod" data-r="pvestmod" hidden><h3>POOL STORAGE</h3><div class="mlist" data-r="pvest"></div></section>
   </div>
 </div>
-<div class="lost-banner" aria-hidden="true"><b>SIGNAL LOST</b></div>`;
+<div class="lost-banner" aria-hidden="true"><b>SIGNAL LOST</b></div>
+<div class="fx-sweep" aria-hidden="true"></div><div class="fx-flash" aria-hidden="true"></div>`;
 
 function createUnit(name) {
   const root = document.createElement("article");
@@ -1228,6 +1258,12 @@ function updateUnit(u, h) {
   const lost = !h.online, a = assess(s), L = LEVELS[lost ? "lost" : a.level], gpus = s.gpus || [];
   u.root.dataset.level = lost ? "lost" : a.level || "ok";
   u.root.classList.toggle("lost", lost);
+  if (u.wasLost !== undefined && u.wasLost !== lost) {   // power transition: play once
+    const cl = u.root.classList, on = !lost;
+    cl.remove("fx-on", "fx-off"); void u.root.offsetWidth; cl.add(on ? "fx-on" : "fx-off");
+    clearTimeout(u.fxTimer); u.fxTimer = setTimeout(() => cl.remove("fx-on", "fx-off"), 1800);
+  }
+  u.wasLost = lost;
   u.root.setAttribute("aria-label", `${h.name}: ${L.word}`);
   setText(r.name, h.name);
   setText(r.meta, [s.os, s.arch, s.cpu_model].filter(Boolean).join(" · "));
