@@ -1,0 +1,127 @@
+{
+ "beelink": {
+  "node": "pve",
+  "guests": [
+   {
+    "vmid": 101,
+    "type": "VM",
+    "name": "home-assistant",
+    "status": "running",
+    "cpu_pct": 12.8,
+    "cpus": 2.0,
+    "mem": 3859464192.0,
+    "maxmem": 4294967296.0,
+    "uptime_s": 4787429
+   },
+   {
+    "vmid": 110,
+    "type": "CT",
+    "name": "recipes",
+    "status": "running",
+    "cpu_pct": 0.1,
+    "cpus": 2.0,
+    "mem": 124628992.0,
+    "maxmem": 1073741824.0,
+    "uptime_s": 4787382
+   },
+   {
+    "vmid": 111,
+    "type": "CT",
+    "name": "garden",
+    "status": "running",
+    "cpu_pct": 0.2,
+    "cpus": 1.0,
+    "mem": 80224256.0,
+    "maxmem": 536870912.0,
+    "uptime_s": 4787381
+   },
+   {
+    "vmid": 112,
+    "type": "CT",
+    "name": "hwdash",
+    "status": "running",
+    "cpu_pct": 0.6,
+    "cpus": 1.0,
+    "mem": 40800256.0,
+    "maxmem": 268435456.0,
+    "uptime_s": 109066
+   }
+  ],
+  "storage": [
+   {
+    "name": "local",
+    "kind": "dir",
+    "shared": false,
+    "total": 41593315328,
+    "used": 37751963648,
+    "free": 3841351680,
+    "pct": 90.8
+   },
+   {
+    "name": "local-lvm",
+    "kind": "lvmthin",
+    "shared": false,
+    "total": 58221133824,
+    "used": 20330819931,
+    "free": 37890313893,
+    "pct": 34.9
+   },
+   {
+    "name": "synology-backups",
+    "kind": "cifs",
+    "shared": true,
+    "total": 23012434771968,
+    "used": 7652793978880,
+    "free": 15359640793088,
+    "pct": 33.3
+   }
+  ]
+ },
+ "optiplex": {
+  "node": "optiplex",
+  "guests": [
+   {
+    "vmid": 210,
+    "type": "VM",
+    "name": "pi-agent",
+    "status": "running",
+    "cpu_pct": 0.1,
+    "cpus": 6.0,
+    "mem": 110387200.0,
+    "maxmem": 12884901888.0,
+    "uptime_s": 214943
+   },
+   {
+    "vmid": 211,
+    "type": "CT",
+    "name": "share",
+    "status": "running",
+    "cpu_pct": 0.0,
+    "cpus": 1.0,
+    "mem": 98689024.0,
+    "maxmem": 536870912.0,
+    "uptime_s": 214940
+   }
+  ],
+  "storage": [
+   {
+    "name": "local",
+    "kind": "dir",
+    "shared": false,
+    "total": 72722055168,
+    "used": 21397946368,
+    "free": 51324108800,
+    "pct": 29.4
+   },
+   {
+    "name": "local-lvm",
+    "kind": "lvmthin",
+    "shared": false,
+    "total": 151640866816,
+    "used": 19319046432,
+    "free": 132321820384,
+    "pct": 12.7
+   }
+  ]
+ }
+}
