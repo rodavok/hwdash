@@ -687,7 +687,6 @@ def snapshot(static: dict, rates: Rates, interval: float, pve=None) -> dict:
     return {
         **static,
         "reporter_version": REPORTER_VERSION,
-        "rev": REV,
         "interval": interval,
         "uptime_s": int(time.time() - psutil.boot_time()),
         "cpu": cpu,
@@ -703,62 +702,14 @@ def snapshot(static: dict, rates: Rates, interval: float, pve=None) -> dict:
     }
 
 
-APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def git(*args: str) -> str:
-    """git in the clone this file lives in. As root, run as the clone's owner so files don't turn root-owned."""
-    cmd = ["git", "-c", f"safe.directory={APP_DIR}", "-C", APP_DIR, *args]
-    if hasattr(os, "geteuid") and os.geteuid() == 0 and shutil.which("runuser"):
-        try:
-            import pwd
-            pwd.getpwnam("hwdash")
-            cmd = ["runuser", "-u", "hwdash", "--", *cmd]
-        except KeyError:
-            pass
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    if r.returncode:
-        raise RuntimeError((r.stderr or r.stdout).strip()[-200:])
-    return r.stdout.strip()
-
-
-def git_rev():
-    try:
-        return git("rev-parse", "--short", "HEAD")
-    except Exception:  # noqa: BLE001
-        return None
-
-
-REV = git_rev()
-
-
-def post(url: str, token: str | None, data: dict) -> dict:
+def post(url: str, token: str | None, data: dict):
     body = json.dumps(data, separators=(",", ":")).encode()
     req = urllib.request.Request(url, data=body, method="POST",
                                  headers={"Content-Type": "application/json"})
     if token:
         req.add_header("X-HWDash-Token", token)
     with urllib.request.urlopen(req, timeout=5) as r:
-        try:
-            return json.loads(r.read())
-        except ValueError:
-            return {}
-
-
-def update_self(target: str) -> bool:
-    """Server asked (someone pressed Update on the dashboard): pull, and exit so the service manager restarts us
-    on the new code. Returns False if nothing changed or it failed."""
-    try:
-        git("pull", "--ff-only", "-q")
-    except Exception as e:  # noqa: BLE001
-        print(f"[hwreport] update failed: {e}", file=sys.stderr, flush=True)
-        return False
-    new = git_rev()
-    if new == REV:
-        print(f"[hwreport] update requested ({target}) but this clone is already at {new}", file=sys.stderr, flush=True)
-        return False
-    print(f"[hwreport] updated {REV} -> {new}; restarting", flush=True)
-    return True
+        r.read()
 
 
 def main():
@@ -801,18 +752,10 @@ def main():
     url = args.server.rstrip("/") + "/api/report"
     print(f"[hwreport] reporting as '{args.name}' to {url} every {args.interval}s", flush=True)
     failing = False
-    tried_update = None
     while True:
         t0 = time.monotonic()
         try:
-            reply = post(url, args.token, snapshot(static, rates, args.interval, pve))
-            want = reply.get("update") if isinstance(reply, dict) else None
-            if want and REV and want != REV and want != tried_update:
-                tried_update = want   # one attempt per target, so a failure doesn't loop
-                if update_self(want):
-                    if os.environ.get("INVOCATION_ID"):   # under systemd: exit, it restarts us
-                        sys.exit(0)
-                    print("[hwreport] restart me by hand to run the new code", flush=True)
+            post(url, args.token, snapshot(static, rates, args.interval, pve))
             if failing:
                 print("[hwreport] server reachable again", flush=True)
             failing = False

@@ -590,7 +590,6 @@ body.frozen .ticker-track { color: var(--critical); }
     <div class="ts"><span class="k">LOCAL TIME</span><b id="t-clock">--:--:--</b></div>
   </div>
   <div class="top-actions">
-    <button class="btn" id="update" type="button" title="Pull the latest version from GitHub; reporters update themselves">UPDATE</button>
     <button class="btn" id="scheme" type="button" title="Colour scheme: click for the next one">SCHEME</button>
     <a class="btn" href="/">STANDARD VIEW</a>
   </div>
@@ -1645,28 +1644,6 @@ $("#scheme").addEventListener("click", () => {
   if (next === "ion") delete document.documentElement.dataset.scheme; else document.documentElement.dataset.scheme = next;
   try { localStorage.setItem("hwdash-bridge-scheme", next); } catch (e) {}
   showScheme();
-});
-
-// ---------- Update button: pulls the latest version on the server, then reporters pull it themselves
-$("#update").addEventListener("click", async ev => {
-  const btn = ev.currentTarget, old = btn.textContent;
-  if (!confirm("Pull the latest version from GitHub?\n\nThe server restarts if its own code changed, and reporters update and restart themselves within about 10 seconds.")) return;
-  btn.disabled = true; btn.textContent = "UPDATING…";
-  let msg, reload = false;
-  try {
-    const r = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), j = await r.json();
-    if (!j.ok) msg = "Update failed: " + (j.error || r.status);
-    else {
-      msg = j.server_changed ? `Server updated ${j.was} → ${j.rev}${j.restarting ? ", restarting in about 25 s" : " (restart it by hand)"}.` : `Server already up to date (${j.rev}).`;
-      if (j.reporters_updating) msg += `\n${j.reporters_updating} reporter(s) on an older version will update now.`;
-      if (j.reporters_unknown) msg += `\n${j.reporters_unknown} reporter(s) are too old to update themselves: update them once by hand.`;
-      if (j.deploy_changed) msg += "\nFiles under deploy/ changed: run install.sh on each machine when convenient.";
-      reload = j.restarting;
-    }
-  } catch (e) { msg = "Could not reach the server: " + e; }
-  alert(msg);
-  btn.disabled = false; btn.textContent = old;
-  if (reload) setTimeout(() => location.reload(), 30000);
 });
 showScheme();
 poll();
