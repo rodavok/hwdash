@@ -51,6 +51,7 @@
   --gpu: #ff4fc8;          /* anything owned by a GPU */
   --gpu-mid: #7a2466;
   --gpu-dim: #3a0f31;
+  --guest: #9a8cff;        /* memory held by Proxmox guests */
   --swap: #4b8796; --swap-dim: #14242b;
   --energy: #f4f0ff;       /* power packets: white, so they never read as a warning */
   --ok: #4dff8a;
@@ -962,7 +963,9 @@ function setPool(n, p, unit) {
   setText($(".mtag", n), p.sev ? rowTag(p.sev) : ""); setText($(".pval", n), p.fig);
   const link = $(".plink", n); link.hidden = !p.link; setText(link, p.link || "");
   const note = $(".pnote", n); note.hidden = !p.note;
-  if (p.note) note.replaceChildren(...p.note.map((x, i) => { if (i % 2) { const b = document.createElement("b"); b.textContent = x; return b; } return x; }));
+  if (p.note) note.replaceChildren(...p.note.map((x, i) => {
+    if (x && x.t) { const sp = document.createElement("span"), sw = document.createElement("i"); sw.textContent = "■ "; sw.style.color = x.c; sp.append(sw, x.t); sp.style.marginRight = "12px"; sp.style.whiteSpace = "nowrap"; return sp; }
+    if (i % 2) { const b = document.createElement("b"); b.textContent = x; return b; } return x; }));
   const count = Math.max(1, Math.ceil(p.total / unit - 1e-9));
   const cells = Array.from({ length: count }, (_, i) => i);
   // cumulative segment edges in bytes
@@ -1390,11 +1393,29 @@ function updateUnit(u, h) {
   const pools = [];
   if (m.total) {
     const sev = sevPct(m.pct, 80, 90, 95), gtt = Math.min(gttUsed, m.used || 0);
+    // Split the one "used" block into what it is made of, when the reporter sent a breakdown.
+    const bd = m.breakdown && m.breakdown.used != null ? m.breakdown : null;
+    const pve = s.proxmox && !s.proxmox.error ? s.proxmox.guests || [] : [];
+    const guestMem = pve.filter(x => x.status === "running").reduce((x, g) => x + (g.mem || 0), 0);
+    let segs, parts;
+    if (bd) {
+      const progs = Math.max(0, bd.used - gtt), guests = Math.min(guestMem, progs), host = progs - guests;
+      const cache = (bd.cache || 0) + (bd.buffers || 0) + (bd.slab_reclaimable || 0);
+      segs = [{ b: gtt, c: "var(--gpu)" }, { b: host, c: SEV_COLOR[sev] || "var(--data)" }, { b: guests, c: "var(--guest)" },
+        { b: bd.shared || 0, c: "var(--swap)" }, { b: cache, c: "var(--data-mid)" }];
+      parts = [gtt > 0 && [`GPU-MAPPED`, gtt, "var(--gpu)"], [guests > 0 ? "HOST PROGRAMS" : "PROGRAMS", host, SEV_COLOR[sev] || "var(--data)"],
+        guests > 0 && ["GUESTS", guests, "var(--guest)"], bd.shared > 0 && ["SHARED", bd.shared, "var(--swap)"],
+        ["CACHE (GIVEN BACK ON DEMAND)", cache, "var(--data-mid)"], ["FREE", bd.free || 0, "var(--data-dim)"]].filter(Boolean);
+    } else {
+      segs = [{ b: gtt, c: "var(--gpu)" }, { b: (m.used || 0) - gtt, c: SEV_COLOR[sev] || "var(--data)" }];
+      parts = gtt > 0 ? [["GPU-MAPPED", gtt, "var(--gpu)"]] : [];
+    }
+    const note = parts.map(([k, v, c]) => ({ t: `${k} ${fmtBytes(v)}`, c }));
+    if (gttUsed) note.push({ t: `GTT LIMIT ${fmtBytes(gttTotal)}`, c: "var(--gpu-mid)" });
     pools.push({ k: "ram", kind: "ram", name: "SYSTEM RAM", sev, total: m.total,
       where: "MOTHERBOARD",
       fig: `${fmtNum(m.pct)}% · ${fmtBytes(m.used)} / ${fmtBytes(m.total)}`,
-      segs: [{ b: gtt, c: "var(--gpu)" }, { b: (m.used || 0) - gtt, c: SEV_COLOR[sev] || "var(--data)" }], free: "var(--data-dim)",
-      note: gttUsed ? ["", `${fmtBytes(gtt)} MAPPED BY THE GPU (GTT)`, ` · LIMIT ${fmtBytes(gttTotal)}`] : null });
+      segs, free: "var(--data-dim)", note: note.length ? note : null });
   }
   gpus.forEach((g, i) => {
     if (!g.mem_total) return;
