@@ -60,6 +60,8 @@ chown -R "$SVC_USER":"$SVC_USER" "$APP_DIR"
 
 echo "==> systemd unit + env file"
 install -m 644 "$APP_DIR/deploy/hwdash-$ROLE.service" "$UNIT_DIR/hwdash-$ROLE.service"
+install -m 644 "$APP_DIR/deploy/hwdash-update.service" "$UNIT_DIR/hwdash-update.service"
+install -m 644 "$APP_DIR/deploy/hwdash-update.timer" "$UNIT_DIR/hwdash-update.timer"
 mkdir -p "$ENV_DIR"
 if [ ! -f "$ENV_FILE" ]; then
   install -m 600 "$APP_DIR/deploy/hwdash.env.example" "$ENV_FILE"
@@ -95,6 +97,8 @@ if [ "$ROLE" = server ]; then
   systemctl restart avahi-daemon
 fi
 systemctl daemon-reload
+# Hourly self-update (deploy/update.sh). Turn it off with: systemctl disable --now hwdash-update.timer
+[ -n "$R" ] || systemctl enable --now hwdash-update.timer
 
 if [ "$ROLE" = server ]; then
   if [ "$(hostname)" != "hwdash" ]; then

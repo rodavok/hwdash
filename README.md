@@ -113,7 +113,9 @@ Run anything that touches `/opt/hwdash` as hwdash with `runuser -u hwdash -- <co
 
 ## Updating
 
-As root, on each machine (the container for the server, everywhere else for reporters):
+**Automatic:** once a machine has run `install.sh` from this version, `hwdash-update.timer` checks GitHub every hour, pulls, re-runs the installer if `deploy/` changed, and restarts the service. Update right now with `/opt/hwdash/deploy/update.sh` (as root). Turn it off with `systemctl disable --now hwdash-update.timer`. It follows whatever branch `/opt/hwdash` has checked out (`main`).
+
+By hand, as root, on each machine (the container for the server, everywhere else for reporters):
 
 ```bash
 runuser -u hwdash -- git -C /opt/hwdash pull --ff-only
