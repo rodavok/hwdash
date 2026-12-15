@@ -191,6 +191,17 @@ function meter(name, pct, fig, sev = "", title = "", tag = null) {
   return `<div class="name" title="${esc(title || name)}">${esc(name)}</div>${bar}<div class="fig">${tag != null ? tag : sevTag(sev)}${fig}</div>`;
 }
 
+// RAM split: programs vs. file cache etc. that Linux gives back on demand
+function memBreakdown(b, total) {
+  if (!b || !total || b.used == null) return "";
+  const segs = [["Programs &amp; kernel", b.used, "var(--series-1)"], ["File cache", b.cache, "var(--series-3, #8a8)"],
+    ["Kernel caches", b.slab_reclaimable, "var(--series-4, #aa8)"], ["Buffers", b.buffers, "var(--series-5, #a8a)"],
+    ["Shared", b.shared, "var(--series-2)"], ["Free", b.free, "transparent"]].filter(x => x[1] > 0);
+  const bar = segs.map(x => `<i style="width:${x[1] / total * 100}%;background:${x[2]}" title="${x[0]}: ${fmtBytes(x[1])}"></i>`).join("");
+  const leg = segs.map(x => `<span style="margin-right:10px;white-space:nowrap"><b style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${x[2]};border:1px solid var(--track)"></b> ${x[0]} ${fmtBytes(x[1])}</span>`).join("");
+  return `<div class="bar" style="display:flex;margin:8px 0 4px;height:10px">${bar}</div><div class="sub" style="font-size:11px;line-height:1.6">${leg}</div>`;
+}
+
 // ---------- sparkline (single series: no legend; hover crosshair + tooltip)
 const SPARK = { cpu: 1, mem: 2, temp: 3, freq: 4 };
 function sparkline(host, key, hist, maxFixed) {
@@ -270,7 +281,7 @@ function card(h) {
   }).join("");
   const memRows = meter("RAM", m.pct, `${fmtBytes(m.available)} free`, sevPct(m.pct, 80, 90, 95))
     + (m.swap_total ? meter("Swap", m.swap_pct, `${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`, sevPct(m.swap_pct, 50, 80, 95)) : "");
-  const storage = `<section><h3>Memory &amp; storage</h3><div class="meters">${memRows}${disks || ""}</div>${disks ? "" : `<div class="empty">No disks reported</div>`}</section>`;
+  const storage = `<section><h3>Memory &amp; storage</h3><div class="meters">${memRows}</div>${memBreakdown(m.breakdown, m.total)}<div class="meters">${disks || ""}</div>${disks ? "" : `<div class="empty">No disks reported</div>`}</section>`;
 
   const temps = s.temps || [];
   const tempRows = temps.map(t => {

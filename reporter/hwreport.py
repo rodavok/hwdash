@@ -170,10 +170,37 @@ def collect_cpu() -> dict:
     return out
 
 
+def mem_breakdown() -> dict:
+    """Where RAM goes, from /proc/meminfo (Linux only; {} elsewhere). Segments add up to total:
+    used (programs + kernel, not reclaimable), cache (file data), shared (tmpfs/shm), buffers,
+    slab_reclaimable (kernel dentry/inode caches) and free. Everything except `used` and
+    `shared` is given back when programs need memory."""
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, _, v = line.partition(":")
+            info[k] = int(v.split()[0]) * 1024
+    need = ("MemTotal", "MemFree", "Buffers", "Cached", "Shmem", "SReclaimable")
+    if not all(k in info for k in need):
+        return {}
+    total, free, buf = info["MemTotal"], info["MemFree"], info["Buffers"]
+    cached, shmem, srec = info["Cached"], info["Shmem"], info["SReclaimable"]
+    return {
+        "used": max(0, total - free - buf - cached - srec),
+        "cache": max(0, cached - shmem),
+        "shared": shmem,
+        "buffers": buf,
+        "slab_reclaimable": srec,
+        "free": free,
+        "dirty": info.get("Dirty", 0),
+    }
+
+
 def collect_mem() -> dict:
     vm = psutil.virtual_memory()
     sw = psutil.swap_memory()
     return {
+        "breakdown": safe(mem_breakdown, {}),
         "total": vm.total,
         "used": vm.total - vm.available,
         "available": vm.available,
