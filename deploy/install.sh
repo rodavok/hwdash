@@ -38,9 +38,17 @@ PKGS="python3 git ca-certificates"
 [ "$ROLE" = server ] && PKGS="$PKGS avahi-daemon"
 # On a Proxmox host without a subscription the enterprise repo makes `apt-get update`
 # fail; the Debian repos still update, so carry on.
-apt-get update || echo "(apt-get update reported errors; continuing)"
-# shellcheck disable=SC2086
-apt-get install -y $PKGS
+if command -v apt-get >/dev/null; then
+  apt-get update || echo "(apt-get update reported errors; continuing)"
+  # shellcheck disable=SC2086
+  apt-get install -y $PKGS
+elif command -v dnf >/dev/null; then
+  # Fedora family (Nobara etc.): psutil is python3-psutil, the mDNS daemon is avahi.
+  # shellcheck disable=SC2086
+  dnf install -y $PKGS
+else
+  die "no apt-get or dnf found; install these yourself and re-run: $PKGS"
+fi
 
 echo "==> Creating service user '$SVC_USER'"
 if ! id "$SVC_USER" >/dev/null 2>&1; then
