@@ -54,13 +54,17 @@ a.btn { text-decoration: none; }
 .btn[aria-pressed="true"] { background: var(--series-1); color: #fff; border-color: transparent; }
 .btn-group { display: inline-flex; gap: 4px; }
 main { padding: 20px 24px 40px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 16px; align-items: stretch; }
+/* Each card is a subgrid over the same nine slots, so slot N is as tall as the tallest slot N in its row:
+   cards side by side get equal height and every graph/section lines up across them. */
 .card {
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
-  padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;
+  padding: 16px; display: grid; grid-row: span 9; grid-template-rows: subgrid; row-gap: 0; min-width: 0;
 }
-.card.offline .body { opacity: .45; filter: grayscale(1); }
-.card-head { display: flex; gap: 10px; align-items: flex-start; }
+.slot { padding-top: 14px; min-width: 0; align-self: start; }
+.slot:empty { padding: 0; }
+.card.offline .slot { opacity: .45; filter: grayscale(1); }
+.card-head { grid-row: 1; display: flex; gap: 10px; align-items: flex-start; }
 .card-head .titles { min-width: 0; flex: 1; }
 .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .sub { color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
@@ -71,7 +75,6 @@ main { padding: 20px 24px 40px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .dot.on { background: var(--good); }
 .dot.off { background: var(--offline); }
-.body { display: flex; flex-direction: column; gap: 14px; }
 
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .kpi { background: var(--surface-2); border-radius: 8px; padding: 8px 10px 6px; min-width: 0; }
@@ -103,7 +106,7 @@ section h3 span { font-weight: 400; }
 .bar.critical i { background: var(--critical); }
 .bar.none { background: none; }
 .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 12px; font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; font-size: 12px; }
 .stats div span { color: var(--text-secondary); display: block; font-size: 11px; }
 .empty { color: var(--text-secondary); font-size: 12px; font-style: italic; }
 details summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
@@ -128,6 +131,40 @@ th:first-child, td:first-child { text-align: left; }
   .cols2 { grid-template-columns: 1fr; }
   main, header { padding-left: 12px; padding-right: 12px; }
 }
+
+/* ---------- phone: a strip of name tiles (status only) over a swipeable one-screen detail page */
+body.phone { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.phone header { position: static; padding: 8px 12px; gap: 8px; }
+body.phone header h1 { font-size: 16px; }
+body.phone .btn-group, body.phone .summary { display: none; }
+body.phone main { padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.m-strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px; flex: none; scrollbar-width: none; }
+.m-strip::-webkit-scrollbar { display: none; }
+.m-tile {
+  flex: 0 0 auto; min-width: 104px; max-width: 160px; text-align: left; font: inherit; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; cursor: pointer;
+}
+.m-tile[aria-current="true"] { border-color: var(--series-1); box-shadow: 0 0 0 1px var(--series-1); }
+.m-tile b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-tile .st { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.dot.warning { background: var(--warning); } .dot.serious { background: var(--serious); } .dot.critical { background: var(--critical); }
+.m-pager { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.m-pager::-webkit-scrollbar { display: none; }
+.m-page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; padding: 0 12px 10px; overflow: hidden auto; }
+.m-page .card { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 12px; min-height: 100%; grid-row: auto; }
+.m-page .card.offline .slot, .m-page .card.offline .kpis { opacity: .45; filter: grayscale(1); }
+.m-page .slot { padding: 0; opacity: 1; filter: none; align-self: stretch; }
+.m-page .kpis { gap: 6px; }
+.m-page .kpi { padding: 6px 8px 4px; }
+.m-page .kpi .value { font-size: 18px; }
+.m-page .kpi svg { height: 20px; margin-top: 2px; }
+.m-page .sub { font-size: 11px; }
+.m-page .card-head h2 { font-size: 17px; }
+.m-page .meters { gap: 4px 8px; }
+.m-page .meters .name { max-width: 120px; }
+.m-page .stats { grid-template-columns: repeat(4, 1fr); gap: 4px 6px; }
+.m-page section h3 { margin-bottom: 4px; }
+.m-lost { color: var(--text-secondary); font-size: 13px; padding: 14px 0; text-align: center; }
 </style>
 </head>
 <body>
@@ -341,9 +378,110 @@ function card(h) {
     <div><span>Disk read</span>${fmtRate(io.disk_read_bps)}</div><div><span>Disk write</span>${fmtRate(io.disk_write_bps)}</div>
     <div><span>Net down</span>${fmtRate(io.net_rx_bps)}</div><div><span>Net up</span>${fmtRate(io.net_tx_bps)}</div></div></section>`;
 
+  const slot = (n, html) => `<div class="slot" style="grid-row:${n}">${html}</div>`;   // empty ones stay, so every card has all 9 rows
   return `<article class="card ${h.online ? "" : "offline"}" data-name="${esc(h.name)}">${head}
-    <div class="body">${kpis}${cores}${storage}${pveSec}${tempSec}${fanSec}${gpus}${ioSec}</div></article>`;
+    ${slot(2, kpis)}${slot(3, cores)}${slot(4, storage)}${slot(5, pveSec)}${slot(6, tempSec)}${slot(7, fanSec)}${slot(8, gpus)}${slot(9, ioSec)}</article>`;
 }
+
+// ---------- phone view
+const phoneMQ = matchMedia("(max-width: 600px)");
+const LEVEL_WORD = { "": "Nominal", warning: "Caution", serious: "Warning", critical: "Critical" };
+const RANK = { "": 0, warning: 1, serious: 2, critical: 3 };
+function hostLevel(h) {
+  if (!h.online) return "lost";
+  const s = h.snap || {}, m = s.mem || {};
+  let w = "";
+  const bump = x => { if (RANK[x || ""] > RANK[w]) w = x; };
+  bump(sevTemp(s.cpu_temp_c)); bump(sevPct(m.pct, 80, 90, 95));
+  (s.temps || []).forEach(t => bump(sevTemp(t.c, t.high, t.crit)));
+  (s.disks || []).forEach(d => bump(d.health && d.health !== "ONLINE" ? "critical" : sevPct(d.pct, 80, 90, 95)));
+  return w;
+}
+const levelWord = l => l === "lost" ? "System lost" : LEVEL_WORD[l];
+const levelDot = l => l === "lost" ? "off" : l || "on";
+
+function phoneDetail(h) {
+  const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, io = s.io || {}, hist = h.history || [], lvl = hostLevel(h);
+  const head = `<div class="card-head"><div class="titles"><h2>${esc(h.name)}</h2>
+    <div class="sub">${esc(s.os)} · Up ${fmtDur(s.uptime_s)}${s.battery ? ` · Battery ${fmtNum(s.battery.pct)}%${s.battery.plugged ? " ⚡" : ""}` : ""}</div></div>
+    <span class="pill"><span class="dot ${levelDot(lvl)}"></span>${levelWord(lvl)}${h.online ? "" : " · " + ago(h.age_s)}</span></div>`;
+  const kpis = `<div class="kpis">
+    ${kpi("CPU", fmtNum(c.usage_pct), "%", `${c.cores_physical ?? "?"}C / ${c.cores_logical ?? "?"}T`, sparkline(h.name, "cpu", hist, 100))}
+    ${kpi("Clock", fmtGHz(c.freq_mhz_avg), "GHz", c.freq_mhz_max_core ? `max core ${fmtGHz(c.freq_mhz_max_core)}` : "&nbsp;", sparkline(h.name, "freq", hist))}
+    ${kpi("Memory", fmtNum(m.pct), "%", `${fmtGB(m.used)} / ${fmtGB(m.total)} GB`, sparkline(h.name, "mem", hist, 100))}
+    ${kpi("CPU temp", fmtNum(s.cpu_temp_c, 0), s.cpu_temp_c != null ? "°C" : "", sevTemp(s.cpu_temp_c) ? SEV_LABEL[sevTemp(s.cpu_temp_c)] : "&nbsp;", sparkline(h.name, "temp", hist))}</div>`;
+  if (!h.online) {
+    const forget = `<div style="text-align:center"><button class="btn" data-forget="${esc(h.name)}">Remove</button></div>`;
+    return `<article class="card offline">${head}${kpis}<div class="m-lost">System lost · last contact ${ago(h.age_s)}</div>${forget}</article>`;
+  }
+  const pc = c.per_core_pct || [];
+  const cores = pc.length ? `<div class="slot"><div class="cores" role="img" aria-label="Per-thread CPU usage">${pc.map((v, i) => `<span><i style="height:${Math.max(2, Math.min(100, +v || 0))}%"></i></span>`).join("")}</div></div>` : "";
+  const rows = [];
+  rows.push(meter("RAM", m.pct, `${fmtBytes(m.available)} free`, sevPct(m.pct, 80, 90, 95)));
+  if (m.swap_total) rows.push(meter("Swap", m.swap_pct, `${fmtBytes(m.swap_used)} / ${fmtBytes(m.swap_total)}`, sevPct(m.swap_pct, 50, 80, 95)));
+  const disks = s.disks || [];
+  disks.slice(0, 2).forEach(d => rows.push(meter(d.mount, d.pct, `${fmtBytes(d.free)} free`, d.health && d.health !== "ONLINE" ? "critical" : sevPct(d.pct, 80, 90, 95))));
+  const temps = (s.temps || []).slice().sort((a, b) => b.c / (b.crit || 100) - a.c / (a.crit || 100)).slice(0, 3);
+  const tRows = temps.map(t => meter(`${t.chip} ${t.label}`, t.c / (t.crit || 100) * 100, `${fmtNum(t.c, 1)} °C`, sevTemp(t.c, t.high, t.crit)));
+  const g = (s.gpus || [])[0], fans = s.fans || [];
+  const extra = [];
+  if (g) extra.push(meter(g.integrated ? "iGPU" : "GPU", g.util_pct, `${fmtNum(g.util_pct)}%${g.temp_c != null ? " · " + fmtNum(g.temp_c, 0) + " °C" : ""}`));
+  if (fans.length) { const f = fans.find(f => f.pct != null) || fans[0]; extra.push(meter(fans.length > 1 ? `Fans (${fans.length})` : "Fan", f.pct, f.rpm != null ? f.rpm.toLocaleString() + " RPM" : fmtNum(f.pct) + "%")); }
+  const pve = s.proxmox && s.proxmox.guests ? s.proxmox.guests : null;
+  if (pve) { const run = pve.filter(x => x.status === "running").length; extra.push(meter("Guests", pve.length ? run / pve.length * 100 : 0, `${run} of ${pve.length} running`)); }
+  const body = `${cores}<div class="slot"><div class="meters">${rows.join("")}</div></div>
+    ${tRows.length ? `<div class="slot"><h3 style="margin:0 0 4px;font-size:12px;color:var(--text-secondary)">Hottest sensors</h3><div class="meters">${tRows.join("")}</div></div>` : ""}
+    ${extra.length ? `<div class="slot"><div class="meters">${extra.join("")}</div></div>` : ""}
+    <div class="slot"><div class="stats">
+      <div><span>Disk read</span>${fmtRate(io.disk_read_bps)}</div><div><span>Disk write</span>${fmtRate(io.disk_write_bps)}</div>
+      <div><span>Net down</span>${fmtRate(io.net_rx_bps)}</div><div><span>Net up</span>${fmtRate(io.net_tx_bps)}</div></div></div>`;
+  return `<article class="card">${head}${kpis}${body}</article>`;
+}
+const tileHTML = h => { const l = hostLevel(h); return `<b>${esc(h.name)}</b><span class="st"><span class="dot ${levelDot(l)}"></span>${levelWord(l)}</span>`; };
+
+let phoneSel = 0, phoneKey = "";
+function renderPhone(main, hosts) {
+  const key = hosts.map(h => h.name).join("\n");
+  phoneSel = Math.min(phoneSel, hosts.length - 1);
+  if (key !== phoneKey || !$(".m-pager", main)) {   // structure only when the host list changes; polls patch in place so a swipe isn't interrupted
+    phoneKey = key;
+    main.innerHTML = `<div class="m-strip" role="tablist">${hosts.map((h, i) => `<button class="m-tile" role="tab" data-i="${i}"></button>`).join("")}</div>
+      <div class="m-pager">${hosts.map(() => `<div class="m-page"></div>`).join("")}</div>`;
+    const pager = $(".m-pager", main);
+    requestAnimationFrame(() => { pager.scrollLeft = phoneSel * pager.clientWidth; });
+  }
+  const tiles = main.querySelectorAll(".m-tile"), pages = main.querySelectorAll(".m-page");
+  hosts.forEach((h, i) => {
+    tiles[i].innerHTML = tileHTML(h);
+    tiles[i].setAttribute("aria-current", i === phoneSel);
+    pages[i].innerHTML = phoneDetail(h);
+  });
+}
+function phoneSelect(i) {
+  const pager = $(".m-pager"); if (!pager) return;
+  pager.scrollTo({ left: i * pager.clientWidth, behavior: "smooth" });
+}
+document.addEventListener("click", ev => { const t = ev.target.closest(".m-tile"); if (t) phoneSelect(+t.dataset.i); });
+document.addEventListener("scroll", ev => {
+  if (!ev.target.classList || !ev.target.classList.contains("m-pager")) return;
+  const pager = ev.target, i = Math.round(pager.scrollLeft / (pager.clientWidth || 1));
+  if (i === phoneSel) return;
+  phoneSel = i;
+  document.querySelectorAll(".m-tile").forEach((t, j) => { t.setAttribute("aria-current", j === i); if (j === i) t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); });
+}, true);
+phoneMQ.addEventListener("change", () => { phoneKey = ""; if (lastData) render(); });
+
+// Subgrid aligns slots within a row of cards; this makes every card row use the same slot heights too,
+// so all cards are one size and stay aligned down the page.
+function equalize() {
+  const slots = [...document.querySelectorAll(".grid > .card > :is(.slot, .card-head)")];
+  slots.forEach(e => { e.style.minHeight = "0"; });
+  const max = {};
+  slots.forEach(e => { const k = e.style.gridRow || "1"; max[k] = Math.max(max[k] || 0, e.offsetHeight); });
+  slots.forEach(e => { e.style.minHeight = max[e.style.gridRow || "1"] + "px"; });
+}
+addEventListener("resize", () => { if (!phoneMQ.matches) equalize(); });
+document.addEventListener("toggle", () => equalize(), true);
 
 // ---------- table view (all hosts side by side)
 function table(hosts) {
@@ -378,10 +516,15 @@ function render() {
     main.innerHTML = `<div class="banner">No computers reporting yet.<br><br>On each machine run<br><br><code>python3 hwreport.py --server ${esc(location.origin)}</code></div>`;
     return;
   }
+  const phone = phoneMQ.matches;
+  document.body.classList.toggle("phone", phoneMQ.matches);
+  if (phone) { renderPhone(main, hosts); return; }
+  phoneKey = "";
   // keep <details> open state across re-renders
   const open = new Set([...document.querySelectorAll("details[open]")].map(d => d.dataset.k));
   main.innerHTML = view === "table" ? table(hosts) : `<div class="grid">${hosts.map(card).join("")}</div>`;
   document.querySelectorAll("details[data-k]").forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
+  equalize();
   if (mouse) onSparkMove({ target: document.elementFromPoint(mouse.clientX, mouse.clientY) || document.body, clientX: mouse.clientX, clientY: mouse.clientY });
 }
 
