@@ -494,41 +494,82 @@ body.frozen .ticker-track { color: var(--critical); }
   .ts b { font-size: 17px; }
   .alarm { top: 0; }
 }
-/* ---------- phone: a strip of unit tiles (status only) over a swipeable one-screen unit; no vertical scrolling */
+/* ---------- phone: first a list of unit cards (one per row, full width); tapping one opens that unit
+   full screen with a RETURN button. The open unit shows every module; fitUnit() picks one or two
+   columns and scales the whole unit so it fits the screen without scrolling. */
+.m-list, .m-bar { display: none; }
 @media (max-width: 600px) {
-  html, body { height: 100dvh; overflow: hidden; }
-  body { display: flex; flex-direction: column; padding-bottom: 30px; min-height: 0; }
-  .top { flex: none; padding: 6px 12px; gap: 6px 12px; }
-  .brand-name { font-size: 20px; } .brand-sub, .top-stats { display: none; }
+  .top { padding: 8px 12px 10px; gap: 8px 12px; }
+  .brand-name { font-size: 20px; }
   .top-actions { margin-left: auto; } .top .btn { padding: 7px 10px; font-size: 10px; }
-  .alarm { flex: none; margin: 6px 10px 0; padding: 6px 10px; font-size: 11px; }
-  .m-strip { display: flex; flex: none; gap: 8px; overflow-x: auto; padding: 8px 10px 4px; scrollbar-width: none; }
-  .m-strip::-webkit-scrollbar { display: none; }
-  .m-tile {
-    flex: 0 0 auto; min-width: 118px; max-width: 170px; text-align: left; cursor: pointer; background: #000; color: var(--text);
-    border: 1px solid var(--frame-dim); padding: 6px 10px; font: inherit;
+  .top-stats { flex-basis: 100%; grid-template-columns: repeat(3, minmax(0, auto)); }
+  .alarm { margin: 6px 10px 0; padding: 6px 10px; font-size: 11px; }
+  body:not(.m-detail) .units { display: none; }
+  .m-list { display: grid; gap: 10px; padding: 10px 10px 16px; }
+  .m-card {
+    --lv: var(--ok); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center;
+    width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+    background: #000; border: 1px solid var(--frame-dim); border-left: 3px solid var(--lv);
   }
-  .m-tile[aria-current="true"] { border-color: var(--lv, var(--ok)); box-shadow: inset 0 0 0 1px var(--lv, var(--ok)); }
-  .m-tile b { display: block; font: 900 17px/1.1 var(--f-head); letter-spacing: .04em; text-transform: uppercase; color: var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .m-tile span { display: block; font: 700 10px/1.4 var(--f-label); letter-spacing: .16em; color: var(--lv); white-space: nowrap; }
-  .m-tile { --lv: var(--ok); }
-  .m-tile[data-level="warning"] { --lv: var(--warning); } .m-tile[data-level="serious"] { --lv: var(--serious); }
-  .m-tile[data-level="critical"] { --lv: var(--critical); } .m-tile[data-level="lost"] { --lv: var(--lost); border-style: dashed; }
-  .units { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; padding: 6px 0 0; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; animation: none; }
-  .units::-webkit-scrollbar { display: none; }
-  .unit { flex: 0 0 calc(100% - 20px); margin: 0 10px 8px; scroll-snap-align: center; scroll-snap-stop: always; display: block; overflow: hidden auto; padding: 10px 10px 8px; }
-  .u-body { display: block; }
-  .u-tag, .u-meta, .u-side .btn { display: none; }
-  .u-head { grid-template-columns: minmax(0, 1fr) auto; }
-  .u-side { grid-column: auto; flex-direction: row; }
-  .u-name span { font-size: 30px; }
-  .u-reason { margin: 6px 0 0; padding: 5px 8px; font-size: 10px; }
-  .u-body > .mod { margin-top: 8px; }
-  .dials { margin-top: 4px; gap: 0; }
-  .dial .sub { display: none; }
-  /* what stays: dials, core temperature, memory. The rest is on the standard view and wider screens. */
-  .u-body > :nth-child(n+3):not(:nth-child(5)) { display: none !important; }
-  .lost-banner { top: 90px; }
+  .m-card:focus-visible { outline: 1px solid var(--frame); }
+  .m-card[data-level="warning"] { --lv: var(--warning); } .m-card[data-level="serious"] { --lv: var(--serious); }
+  .m-card[data-level="critical"] { --lv: var(--critical); } .m-card[data-level="lost"] { --lv: var(--lost); border-style: dashed; border-left-style: solid; }
+  .m-card .mc-name { font: 900 24px/1.05 var(--f-head); letter-spacing: .03em; text-transform: uppercase; color: var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-card .mc-state { font: 700 10px/1 var(--f-label); letter-spacing: .16em; color: var(--lv); white-space: nowrap; }
+  .m-card .mc-read { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 11px; letter-spacing: .08em; color: var(--text-dim); }
+  .m-card .mc-read b { font: 700 16px/1 var(--f-num); font-variant-numeric: tabular-nums; color: var(--data); letter-spacing: 0; margin-left: 4px; }
+  .m-card .mc-read b.nosig { font: 700 10px var(--f-label); color: var(--lost); letter-spacing: .1em; }
+  .m-card .mc-read [data-sev="warning"] { color: var(--warning); } .m-card .mc-read [data-sev="serious"] { color: var(--serious); }
+  .m-card .mc-read [data-sev="critical"] { color: var(--critical); }
+  .m-card[data-level="lost"] .mc-read { filter: grayscale(1); opacity: .45; }
+  .m-card .mc-why { grid-column: 1 / -1; font-size: 10px; letter-spacing: .08em; color: var(--lv); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* one unit, full screen */
+  body.m-detail { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 30px; }
+  body.m-detail :is(.top, .m-list, .empty) { display: none; }
+  body.m-detail .m-bar { order: -1; display: flex; flex: none; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--frame-dim); }
+  .m-bar .btn { padding: 8px 14px; }
+  .m-bar .m-uplink { margin-left: auto; font-size: 10px; letter-spacing: .16em; color: var(--text-dim); }
+  body.m-detail .alarm { flex: none; }
+  body.m-detail .units { flex: 1; min-height: 0; display: block; overflow: hidden; padding: 6px 10px 6px; animation: none; }
+  body.m-detail .unit:not(.m-open) { display: none; }
+  body.m-detail .units.m-scroll { overflow-y: auto; }   /* only when even the smallest scale can't fit it */
+  .unit.m-open { display: block; margin: 0; padding: 10px 10px 8px; transform-origin: 0 0; }
+  .unit.m-open .u-body { display: block; }
+  .unit.m-open .u-tag { display: none; }
+  .unit.m-open .u-head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .unit.m-open .u-side { grid-column: auto; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .unit.m-open .u-name span { font-size: 30px; }
+  .unit.m-open .u-meta { margin-top: 2px; }
+  .unit.m-open .u-reason { margin: 6px 0 0; padding: 4px 8px; font-size: 10px; }
+  .unit.m-open .mod { margin-top: 8px; }
+  .unit.m-open .mod h3 { margin-bottom: 4px; }
+  .unit.m-open .dials { grid-template-columns: repeat(2, minmax(0, 170px)); margin-top: 4px; gap: 0; }
+  .unit.m-open .hstrip { height: 30px; }
+  .unit.m-open .hval { font-size: 24px; }
+  .unit.m-open .scope svg { height: 40px; }
+  .unit.m-open .rotor svg { width: 40px; height: 40px; }
+  .unit.m-open .rval { font-size: 18px; }
+  .unit.m-open .shell { height: 38px; }
+  .unit.m-open .bpct { font-size: 24px; }
+  .unit.m-open .cell { height: 14px; }
+  .unit.m-open .lost-banner { top: 110px; }
+  @container (min-width: 210px) {   /* short figures (temperatures, rates): name, bar and figure on one line */
+    .unit.m-open :is([data-r="temps"], [data-r="tempsmore"], [data-r="io"], .gcap, .gfan) .mrow { grid-template-columns: minmax(0, 1fr) minmax(36px, 30%) auto; gap: 8px; }
+    .unit.m-open :is([data-r="temps"], [data-r="tempsmore"], [data-r="io"], .gcap, .gfan) .mrow .segbar { grid-column: auto; grid-row: auto; height: 10px; }
+  }
+  .unit.m-open .mlist { gap: 4px; }
+  .unit.m-open :is(.mname, .gname, .rname) { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 1.2; }
+  .unit.m-open .gpu-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .unit.m-open .gpu-grid .gd { grid-template-columns: minmax(0, 110px); }
+  .unit.m-open .heat { --hn: 76px; }
+  .unit.m-open .rotors { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+  /* two columns: wrappers dissolve so each module flows (and balances) on its own */
+  .unit.m-open.mc2 .u-body { column-count: 2; column-gap: 14px; }
+  .unit.m-open.mc2 .u-body > .dials { column-span: all; }
+  .unit.m-open.mc2 .u-body :is(.cols, .cols > div, [data-r="gpus"], [data-r="pve"]) { display: contents; }
+  .unit.m-open.mc2 .mod { break-inside: avoid; display: flow-root; }
+  .unit.m-open.mc2 .u-body > .mod:first-of-type { margin-top: 8px; }
 }
 @media (max-width: 560px) {
   .units { padding-left: 0; padding-right: 0; }
@@ -596,7 +637,8 @@ body.frozen .ticker-track { color: var(--critical); }
 </header>
 <div class="alarm" id="alarm" role="alert" hidden><span id="alarm-text"></span></div>
 <div class="empty" id="empty" hidden><b>NO UNITS</b>No computer is reporting yet. On each machine run<br><br><code id="empty-cmd"></code></div>
-<nav class="m-strip" id="strip" aria-label="Units"></nav>
+<nav class="m-list" id="mlist" aria-label="Units"></nav>
+<div class="m-bar"><button class="btn" id="mback" type="button">◂ RETURN</button><span class="m-uplink" id="m-uplink"></span></div>
 <main class="units" id="units"></main>
 <footer class="ticker" aria-hidden="true">
   <div class="ticker-label">LIVE</div>
@@ -1158,7 +1200,9 @@ function setHeat(n, { pts, now, high, crit, label, host, none }) {
     n._gk = gk;
     const pos = t => clamp((t - HEAT_FLOOR) / (L.c - HEAT_FLOOR) * 100, 0, 100);
     $(".hgrad", n).style.background = `linear-gradient(90deg, ${heatStops(high, crit).map(([t, c]) => `${c} ${pos(t).toFixed(1)}%`).join(", ")})`;
-    const marks = [[HEAT_FLOOR, `${HEAT_FLOOR}`], [L.h - 10, `${L.h - 10}`], [L.h, `${L.h}`], [L.c, `${L.c} °C`]];
+    // the unit goes on the left-hand label, where there is room; the right end stays short so it doesn't run into L.h
+    const marks = [[HEAT_FLOOR, `${HEAT_FLOOR} °C`], [L.h - 10, `${L.h - 10}`], [L.h, `${L.h}`], [L.c, `${L.c}`]]
+      .filter((m, i, a) => i === a.length - 1 || m[0] !== a[i + 1][0]);   // a sensor whose high = crit gets one label there
     $(".hticks", n).replaceChildren(...marks.map(([t, txt], i) => {
       const s = document.createElement("span"); s.style.left = pos(t) + "%"; s.textContent = txt;
       if (i === marks.length - 1) s.className = "end";
@@ -1551,11 +1595,11 @@ function render() {
   setText($("#empty-cmd"), `python3 hwreport.py --server ${location.origin}`);
   updateFleetCell(hosts);
   syncList($("#units"), hosts, h => h.name, h => createUnit(h.name).root, (n, h) => updateUnit(n._u, h));
-  syncList($("#strip"), hosts, h => h.name, () => { const b = document.createElement("button"); b.className = "m-tile"; b.append(document.createElement("b"), document.createElement("span")); return b; },
-    (n, h) => { const L = LEVELS[h.online ? assess(h.snap || {}).level : "lost"];
-      n.dataset.level = h.online ? assess(h.snap || {}).level || "ok" : "lost"; setText(n.children[0], h.name); setText(n.children[1], `${L.icon} ${L.word}`); });
-  markSelected();
+  syncList($("#mlist"), hosts, h => h.name, makeCard, updateCard);
+  if (openName && !hosts.some(h => h.name === openName)) closeUnit();
+  markOpen();
   equalize();
+  fitUnit();
 
   const on = hosts.filter(h => h.online);
   setText($("#t-online"), `${on.length}/${hosts.length}`);
@@ -1571,31 +1615,108 @@ function render() {
   updateTicker(hosts);
 }
 
-// ---------- phone pager: .units scrolls sideways one unit at a time; the tiles follow it
-let selUnit = 0;
-function markSelected() {
-  [...$("#strip").children].forEach((t, i) => t.setAttribute("aria-current", i === selUnit));
+// ---------- phone: a list of unit cards; one opens full screen, scaled to fit
+const phoneMQ = matchMedia("(max-width: 600px)");
+let openName = null;
+function makeCard() {
+  return frag(`<button class="m-card" type="button"><span class="mc-name"></span><span class="mc-state"></span>` +
+    `<span class="mc-read"><span>BUSY<b data-c="busy"></b></span><span>CORE<b data-c="temp"></b></span><span>MEM<b data-c="mem"></b></span></span>` +
+    `<span class="mc-why"></span></button>`);
 }
-$("#strip").addEventListener("click", ev => {
-  const t = ev.target.closest(".m-tile"); if (!t) return;
-  const box = $("#units"), i = [...$("#strip").children].indexOf(t), u = box.children[i];
-  if (u) box.scrollTo({ left: u.offsetLeft - (box.clientWidth - u.offsetWidth) / 2 - box.offsetLeft, behavior: "smooth" });
-});
-$("#units").addEventListener("scroll", () => {
-  const box = $("#units"), mid = box.scrollLeft + box.clientWidth / 2;
-  let best = 0, bd = 1e9;
-  [...box.children].forEach((u, i) => { const d = Math.abs(u.offsetLeft - box.offsetLeft + u.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } });
-  if (best === selUnit) return;
-  selUnit = best; markSelected();
-  const t = $("#strip").children[best]; if (t) t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-}, { passive: true });
+function updateCard(n, h) {
+  const s = h.snap || {}, a = assess(s), lvl = h.online ? a.level : "lost", L = LEVELS[lvl];
+  n.dataset.level = lvl || "ok";
+  setText($(".mc-name", n), h.name); setText($(".mc-state", n), `${L.icon} ${L.word}`);
+  const m = s.mem || {}, cs = cpuSensor(s);
+  const put = (k, v, txt, sev = "") => { const b = $(`[data-c="${k}"]`, n); b.classList.toggle("nosig", v == null); b.dataset.sev = sev; setText(b, v == null ? "NO SIGNAL" : txt); };
+  put("busy", (s.cpu || {}).usage_pct, `${fmtNum((s.cpu || {}).usage_pct, 0)}%`);
+  put("temp", s.cpu_temp_c, `${fmtNum(s.cpu_temp_c, 0)} °C`, sevTemp(s.cpu_temp_c, cs.high, cs.crit));
+  put("mem", m.pct, `${fmtNum(m.pct, 0)}%`, sevPct(m.pct, 80, 90, 95));
+  const why = !h.online ? `LAST CONTACT ${ago(h.age_s).toUpperCase()}` : a.issues.length ? a.issues.map(i => `${LEVELS[i.sev].icon} ${i.text}`).join(" · ") : "";
+  const w = $(".mc-why", n); w.hidden = !why; setText(w, why);
+  n.setAttribute("aria-label", `Open ${h.name}: ${L.word}`);
+  n.onclick = () => openUnit(h.name, true);
+}
+function markOpen() {
+  const detail = !!openName && phoneMQ.matches;
+  document.body.classList.toggle("m-detail", detail);
+  for (const u of $("#units").children) {
+    const on = detail && u._u.name === openName;
+    if (u.classList.contains("m-open") !== on) {
+      u.classList.toggle("m-open", on);
+      if (!on) { u.classList.remove("mc2"); u.style.width = u.style.transform = u.style.marginBottom = ""; u._fit = null; }
+    }
+  }
+}
+function openUnit(name, push) {
+  openName = name;
+  if (push) history.pushState({ unit: name }, "", "#unit=" + encodeURIComponent(name));
+  markOpen(); fitUnit(true);
+}
+function closeUnit() {
+  const name = openName;
+  openName = null; markOpen();
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  const c = name && [...$("#mlist").children].find(c => c.dataset.key === name);
+  if (c) c.scrollIntoView({ block: "nearest" });
+}
+$("#mback").addEventListener("click", () => { if (history.state && history.state.unit) history.back(); else closeUnit(); });
+addEventListener("popstate", () => { const n = history.state && history.state.unit; if (n) openUnit(n, false); else closeUnit(); });
+{ const m = location.hash.match(/^#unit=(.+)$/); if (m) { openName = decodeURIComponent(m[1]); history.replaceState({ unit: openName }, "", location.href); } }
+phoneMQ.addEventListener("change", () => { markOpen(); equalize(); fitUnit(true); });
+
+// Fit the open unit to the screen: try one and two columns, and for each find the largest scale
+// (at most 1) at which the unit, laid out at screen width / scale, is no taller than the screen.
+// Keep the result while it still fits and wastes little room, so polls don't make it jump.
+const FIT_MIN = 0.5;
+function fitUnit(force = false) {
+  const u = document.querySelector(".unit.m-open");
+  if (!u) return;
+  const box = $("#units"), cs = getComputedStyle(box);
+  const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (W <= 0 || H <= 0) return;
+  const tallAt = (cols, s) => { u.classList.toggle("mc2", cols === 2); u.style.width = `${W / s}px`; return u.offsetHeight * s; };
+  const f = u._fit;
+  if (!force && f && f.W === W && f.H === H) {
+    const t = tallAt(f.cols, f.s);
+    if (t <= H && (f.s >= 1 || t >= H * 0.96 || f.scroll)) return apply(f.cols, f.s, f.scroll);
+  }
+  let best = null;
+  for (const cols of [1, 2]) {
+    // two columns only while each stays at least 230 px wide (in the unscaled layout)
+    const top = cols === 1 ? 1 : Math.min(1, W / (2 * 230 + 40));
+    let s;
+    if (top < FIT_MIN) continue;
+    if (tallAt(cols, top) <= H) s = top;
+    else if (tallAt(cols, FIT_MIN) > H) s = 0;
+    else {
+      let lo = FIT_MIN, hi = top;
+      for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (tallAt(cols, mid) <= H) lo = mid; else hi = mid; }
+      s = lo;
+    }
+    if (!best || s > best.s + 0.01) best = { cols, s };
+  }
+  const scroll = best.s === 0;
+  if (scroll) best = { cols: 2, s: FIT_MIN };
+  u._fit = { W, H, ...best, scroll };
+  apply(best.cols, best.s, scroll);
+  function apply(cols, s, sc) {
+    u.classList.toggle("mc2", cols === 2);
+    u.style.width = `${W / s}px`;
+    u.style.transform = s < 1 ? `scale(${s})` : "";
+    u.style.marginBottom = s < 1 ? `${-(u.offsetHeight * (1 - s)).toFixed(1)}px` : "";
+    box.classList.toggle("m-scroll", sc);
+  }
+}
+addEventListener("resize", () => fitUnit());
+document.addEventListener("toggle", () => fitUnit(true), true);
 
 // Make every unit one size: each slot gets the height of the tallest same slot on any unit.
-const widePager = matchMedia("(max-width: 600px)");
 function equalize() {
   const slots = [...document.querySelectorAll(".unit > :is(.u-head, .u-reason), .u-body > *")];
   slots.forEach(e => { e.style.minHeight = ""; e.style.height = ""; e.classList.remove("ghost"); });
-  if (widePager.matches) return;
+  if (phoneMQ.matches) return;
   const slotOf = e => (e.parentNode.classList.contains("u-body") ? "b" : "h") + [...e.parentNode.children].filter(c => !c.matches(".lost-banner, .fx-sweep, .fx-flash")).indexOf(e);
   const max = {};
   slots.forEach(e => { if (!e.hidden) { const k = slotOf(e); max[k] = Math.max(max[k] || 0, e.offsetHeight); } });
@@ -1613,6 +1734,8 @@ function updateUplink() {
   document.body.classList.toggle("frozen", frozenAll && !!lastData);
   const up = $("#t-uplink");
   setText(up, frozenAll ? (lastOk ? "LOST" : "…") : "LIVE");
+  setText($("#m-uplink"), `UPLINK ${frozenAll ? (lastOk ? "LOST" : "…") : "LIVE"} · ${clockStr(new Date())}`);
+  $("#m-uplink").style.color = frozenAll && lastOk ? "var(--critical)" : "";
   up.classList.toggle("ok", !frozenAll); up.dataset.level = frozenAll && lastOk ? "critical" : "";
   $("#alarm").hidden = !(frozenAll && lastOk);
   $("#alarm").classList.toggle("stale", frozenAll && Date.now() - lastOk > 120000);
