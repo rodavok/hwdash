@@ -687,6 +687,7 @@ def snapshot(static: dict, rates: Rates, interval: float, pve=None) -> dict:
     return {
         **static,
         "reporter_version": REPORTER_VERSION,
+        "rev": REV,
         "interval": interval,
         "uptime_s": int(time.time() - psutil.boot_time()),
         "cpu": cpu,
@@ -700,6 +701,20 @@ def snapshot(static: dict, rates: Rates, interval: float, pve=None) -> dict:
         "battery": safe(collect_battery),
         "proxmox": pve() if pve else None,
     }
+
+
+def git_rev():
+    """Short git revision this reporter was started from (None if not run from a git clone)."""
+    app = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        r = subprocess.run(["git", "-c", f"safe.directory={app}", "-C", app, "rev-parse", "--short", "HEAD"],
+                           capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+REV = git_rev()
 
 
 def post(url: str, token: str | None, data: dict):

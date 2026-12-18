@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import threading
 import time
 from collections import deque
@@ -34,6 +35,23 @@ FORGET_AFTER_S = 24 * 3600    # drop hosts silent for a day
 MAX_BODY = 512 * 1024
 
 lock = threading.Lock()
+_rev = {"v": None, "t": 0.0}
+
+
+def server_rev() -> str | None:
+    """Short git revision of the clone this server runs from, re-read at most every 10 s.
+    Reporters report the revision they started on; a different one means "not the latest"."""
+    now = time.time()
+    if now - _rev["t"] > 10:
+        _rev["t"] = now
+        try:
+            r = subprocess.run(["git", "-c", f"safe.directory={HERE.parent}", "-C", str(HERE.parent), "rev-parse", "--short", "HEAD"],
+                               capture_output=True, text=True, timeout=5)
+            _rev["v"] = r.stdout.strip() or None
+        except Exception:  # noqa: BLE001
+            _rev["v"] = None
+    return _rev["v"]
+
 hosts: dict[str, dict] = {}   # name -> {"snap", "last_seen", "history": deque}
 
 
@@ -78,7 +96,7 @@ def state() -> dict:
                 "history": list(h["history"]),
             })
     out.sort(key=lambda x: (not x["online"], x["name"].lower()))
-    return {"server_time": now, "hosts": out}
+    return {"server_time": now, "server_rev": server_rev(), "hosts": out}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -74,6 +74,7 @@ main { padding: 20px 24px 40px; }
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .dot.on { background: var(--good); }
+.dot.warning { background: var(--warning); }
 .dot.off { background: var(--offline); }
 
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -286,6 +287,16 @@ function kpi(label, value, unit, note, spark) {
   return `<div class="kpi"><div class="label">${label}</div><div class="value">${value}<small>${unit}</small></div><div class="note">${note}</div>${spark}</div>`;
 }
 
+// Is this reporter running the version the server has? Reporters send the git revision they started on.
+function verStatus(h) {
+  const sv = lastData && lastData.server_rev, rv = (h.snap || {}).rev;
+  if (!h.online || !sv) return null;
+  if (!rv) return { text: "Old reporter", tip: "This reporter is too old to report its version. Update it once by hand." };
+  if (rv !== sv) return { text: "Update available", tip: `Reporter is on ${rv}, the server is on ${sv}. Run deploy/update-all.sh.` };
+  return null;
+}
+const verPill = h => { const v = verStatus(h); return v ? `<span class="pill" title="${esc(v.tip)}"><span class="dot warning"></span>${v.text}</span>` : ""; };
+
 function card(h) {
   const s = h.snap || {}, c = s.cpu || {}, m = s.mem || {}, io = s.io || {}, hist = h.history || [];
   const status = h.online
@@ -295,7 +306,7 @@ function card(h) {
   const head = `<div class="card-head"><div class="titles"><h2>${esc(h.name)}</h2>
     <div class="sub">${esc(s.os)} · ${esc(s.cpu_model)}</div>
     <div class="sub">Up ${fmtDur(s.uptime_s)}${s.battery ? ` · Battery ${fmtNum(s.battery.pct)}%${s.battery.plugged ? " (plugged in)" : ""}` : ""}</div></div>
-    ${status}${forget}</div>`;
+    ${verPill(h)}${status}${forget}</div>`;
 
   const cpuTempSev = sevTemp(s.cpu_temp_c);
   const kpis = `<div class="kpis">

@@ -1248,7 +1248,7 @@ const UNIT_HTML = `
   <div class="u-id">
     <h2 class="u-name"><span data-r="name"></span></h2>
     <div class="u-meta" data-r="meta"></div>
-    <div class="u-meta u-time"><span data-r="uptime"></span><span data-r="sync"></span></div>
+    <div class="u-meta u-time"><span data-r="uptime"></span><span data-r="sync"></span><span data-r="ver" class="ver" hidden></span></div>
   </div>
   <div class="u-side">
     <div class="chip"><b data-r="chip"></b></div>
@@ -1333,6 +1333,9 @@ function updateUnit(u, h) {
   setText(r.uptime, `OPERATIONAL ${fmtDur(s.uptime_s).toUpperCase()}`);
   if (!frozenAll) setText(r.sync, lost ? `LAST CONTACT ${ago(h.age_s).toUpperCase()}` : `SYNC ${fmtNum(h.age_s, 1)} s AGO`);  // updateUplink owns it while frozen
   setText(r.chip, `${L.icon} ${L.word}`);
+  const sv = lastData.server_rev, rv = s.rev, stale = !lost && sv && (!rv || rv !== sv);
+  r.ver.hidden = !stale;
+  if (stale) { setText(r.ver, rv ? `▲ UPDATE AVAILABLE ${rv} → ${sv}` : "▲ OLD REPORTER: UPDATE BY HAND"); r.ver.style.color = "var(--warning)"; }
   r.remove.hidden = !lost;
   r.reason.hidden = lost || !a.issues.length;
   setText(r.reason, a.issues.slice(0, 3).map(i => `${LEVELS[i.sev].icon} ${i.text}`).join("    ") + (a.issues.length > 3 ? `    +${a.issues.length - 3} MORE` : ""));
