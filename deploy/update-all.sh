@@ -3,6 +3,7 @@
 #
 #   deploy/update-all.sh            # all machines in the list
 #   deploy/update-all.sh pve        # only lines containing "pve"
+# A target of `local` means this very machine (no SSH).
 #
 # The list is ~/.config/hwdash/hosts (or $HWDASH_HOSTS), one machine per line, see deploy/hosts.example.
 # On each machine it pulls /opt/hwdash, re-runs install.sh only if a file under deploy/ changed, and
@@ -31,7 +32,7 @@ echo "restarted hwdash-@ROLE@"
 EOS
 
 ok=(); bad=()
-while read -r target role rest; do
+while read -r target role rest <&3; do
   case "$target" in ''|\#*) continue ;; esac
   [ -z "$FILTER" ] || [[ "$target $role $rest" == *"$FILTER"* ]] || continue
   flags=""; ct=""
@@ -42,11 +43,12 @@ while read -r target role rest; do
   script="${REMOTE//@ROLE@/$role}"; script="${script//@FLAGS@/$flags}"
   cmd="bash -c $(printf %q "$script")"
   [ -z "$ct" ] || cmd="pct exec $ct -- $cmd"            # a container on a Proxmox host
-  [[ "$target" == root@* ]] || cmd="sudo $cmd"          # asks for the password on that machine
+  [[ "$target" == root@* || ( "$target" == local && "$(id -u)" = 0 ) ]] || cmd="sudo $cmd"   # asks for the password on that machine
   label="$target $role${ct:+ (container $ct)}${flags:+ $flags}"
   echo "=== $label"
-  if ssh -t "$target" "$cmd"; then ok+=("$label"); else bad+=("$label"); fi
-done < "$LIST"
+  if [ "$target" = local ]; then run=(bash -c "$cmd"); else run=(ssh -t "$target" "$cmd"); fi
+  if "${run[@]}"; then ok+=("$label"); else bad+=("$label"); fi
+done 3< "$LIST"   # the list is on fd 3 so ssh/sudo can use the terminal on stdin
 
 echo; echo "Done: ${#ok[@]} ok, ${#bad[@]} failed"
 for b in "${bad[@]}"; do echo "  FAILED: $b"; done
